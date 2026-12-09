@@ -71,6 +71,9 @@ changes, including if an updater is added back.
 - **Calendars**: choose which appear, grouped by account.
 - **Week numbers**, highlighted weekdays and first day of week.
 - **Global hotkey** (Carbon, recorded in Settings) and **Open at login**.
+- **Review prompt**: after five normal launches, Glance asks StoreKit for the
+  system review sheet once; QA runs do not count, and it adds no network
+  entitlement.
 
 ## Navigating the calendar
 

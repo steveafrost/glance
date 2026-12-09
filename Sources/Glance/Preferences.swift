@@ -14,6 +14,7 @@ final class Preferences {
         case clockFormat, hideIcon, iconStyle, iconOpticalOffset, hotKey
         case selectedCalendarIDs, agendaDays, showEmptyAgendaDays
         case meetingLeadMinutes, alwaysTopRight
+        case launchCount, reviewPromptRequested
     }
 
     private init() {
@@ -31,6 +32,8 @@ final class Preferences {
             Key.showEmptyAgendaDays.rawValue: false,
             Key.meetingLeadMinutes.rawValue: 5,
             Key.alwaysTopRight.rawValue: false,
+            Key.launchCount.rawValue: 0,
+            Key.reviewPromptRequested.rawValue: false,
         ])
     }
 
@@ -130,6 +133,21 @@ final class Preferences {
     var alwaysTopRight: Bool {
         get { defaults.bool(forKey: Key.alwaysTopRight.rawValue) }
         set { defaults.set(newValue, forKey: Key.alwaysTopRight.rawValue); changed(.alwaysTopRight) }
+    }
+
+    /// Internal launch counter for the review prompt. Not a user preference,
+    /// so it deliberately does not post `didChange`.
+    var launchCount: Int {
+        defaults.integer(forKey: Key.launchCount.rawValue)
+    }
+
+    func recordLaunch() {
+        defaults.set(launchCount + 1, forKey: Key.launchCount.rawValue)
+    }
+
+    var reviewPromptRequested: Bool {
+        get { defaults.bool(forKey: Key.reviewPromptRequested.rawValue) }
+        set { defaults.set(newValue, forKey: Key.reviewPromptRequested.rawValue) }
     }
 
     nonisolated static func key(of note: Notification) -> String? { note.userInfo?["key"] as? String }

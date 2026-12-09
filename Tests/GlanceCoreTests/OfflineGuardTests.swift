@@ -67,7 +67,7 @@ final class OfflineGuardTests: XCTestCase {
     func testOnlyAllowedFrameworksAreImported() throws {
         // No Network, WebKit, CloudKit, Contacts, etc. EventKit is the only data source.
         let allowed: Set<String> = ["AppKit", "Foundation", "EventKit", "Carbon.HIToolbox", "CoreGraphics",
-                                    "CoreText", "QuartzCore", "ServiceManagement", "SwiftUI", "os",
+                                    "CoreText", "QuartzCore", "ServiceManagement", "StoreKit", "SwiftUI", "os",
                                     "GlanceCore"]
         let pattern = #"^\s*(?:@\w+\s+)*import\s+(?:class\s+|struct\s+|enum\s+|func\s+)?"#
             + #"([A-Za-z_][A-Za-z0-9_.]*)"#

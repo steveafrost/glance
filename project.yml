@@ -59,6 +59,7 @@ targets:
         buildPhase: resources
     dependencies:
       - target: GlanceCore
+      - sdk: StoreKit.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.steveafrost.Glance

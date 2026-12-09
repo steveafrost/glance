@@ -8,6 +8,7 @@ private let log = Logger(subsystem: "com.steveafrost.Glance", category: "app")
 @MainActor
 final class AppController: NSObject, NSWindowDelegate {
     private let prefs = Preferences.shared
+    private let reviewPrompt = ReviewPrompt()
     private let model = CalendarModel()
     private let status = StatusItemController()
     private let window = PopoverWindow()
@@ -50,6 +51,7 @@ final class AppController: NSObject, NSWindowDelegate {
     // MARK: Startup
 
     func start() {
+        reviewPrompt.recordLaunch()
         window.delegate = self
         window.onCancel = { [weak self] in self?.hideCalendar() }
         window.frameView.addSubview(content)
@@ -507,6 +509,7 @@ final class AppController: NSObject, NSWindowDelegate {
         NSApp.unhideWithoutActivation()
         if passiveForQA { window.orderFrontRegardless() } else { window.makeKeyAndOrderFront(nil) }
         window.makeFirstResponder(content.grid)
+        reviewPrompt.requestIfNeeded(anchor: content)
         log.notice("show frame=\(NSStringFromRect(self.window.frame), privacy: .public) key=\(self.window.isKeyWindow)")
     }
 

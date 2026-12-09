@@ -24,6 +24,7 @@ let package = Package(
                 .linkedFramework("EventKit"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
+                .linkedFramework("StoreKit"),
             ]
         ),
         .testTarget(

@@ -46,8 +46,8 @@ struct Shot {
 let shots = [
     Shot(file: "docs/popover", title: "Today, where\nyou already look",
          sub: "A month grid and agenda in the\nmenu bar. No window to manage."),
-    Shot(file: "docs/settings-appearance", title: "Six themes,\nlight and dark",
-         sub: "Native system colours, or any\nCatppuccin flavour."),
+    Shot(file: "docs/settings-appearance", title: "Four flavours,\nauto or system",
+         sub: "Catppuccin Latte, Frappé, Macchiato and\nMocha, a Catppuccin auto mode, or plain macOS colours."),
     Shot(file: "docs/editor", title: "Edit without\nswitching apps",
          sub: "Create and change events right\nwhere you found them."),
 ]
