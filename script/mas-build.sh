@@ -3,6 +3,12 @@
 #
 #   script/mas-build.sh            # generate project, archive, export Glance.pkg
 #   script/mas-build.sh --upload   # ...and upload it to App Store Connect
+#   GLANCE_VERSION=1.0.5 GLANCE_BUILD=<next> script/mas-build.sh
+#                                  # explicit release version/build override
+#
+# The override is optional. Both variables are required together, and the
+# build number is Apple's next available number; this script does not guess it
+# or query App Store Connect.
 #
 # This is separate from script/build-app.sh on purpose. The store build needs a
 # real .app bundle signed with an Apple Distribution identity and the Mac App
@@ -25,6 +31,23 @@ TEAM=4QJ25Y85MX
 ARCHIVE="${GLANCE_ARCHIVE:-build/mas/Glance.xcarchive}"
 EXPORT="${GLANCE_EXPORT:-build/mas/export}"
 PKG="${GLANCE_PKG:-build/mas/Glance.pkg}"
+OVERRIDE_VERSION=${GLANCE_VERSION:-}
+OVERRIDE_BUILD=${GLANCE_BUILD:-}
+
+if [[ -n $OVERRIDE_VERSION || -n $OVERRIDE_BUILD ]]; then
+  [[ -n $OVERRIDE_VERSION && -n $OVERRIDE_BUILD ]] || {
+    echo "mas-build: set both GLANCE_VERSION and GLANCE_BUILD, or neither" >&2
+    exit 2
+  }
+  [[ $OVERRIDE_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+    echo "mas-build: GLANCE_VERSION must look like 1.0.5" >&2
+    exit 2
+  }
+  [[ $OVERRIDE_BUILD =~ ^[0-9]+$ ]] || {
+    echo "mas-build: GLANCE_BUILD must be a whole number" >&2
+    exit 2
+  }
+fi
 
 MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' \
   Resources/Info.plist 2>/dev/null || echo 26.0)
@@ -47,9 +70,14 @@ rm -rf "$ARCHIVE" "$EXPORT"
 mkdir -p "$(dirname "$ARCHIVE")" "$EXPORT"
 
 echo "mas-build: archiving"
-xcodebuild -project Glance.xcodeproj -scheme Glance -configuration Release \
-  -destination 'generic/platform=macOS' \
-  -archivePath "$ARCHIVE" archive
+XCODE=(xcodebuild -project Glance.xcodeproj -scheme Glance -configuration Release
+  -destination 'generic/platform=macOS'
+  -archivePath "$ARCHIVE")
+if [[ -n $OVERRIDE_VERSION ]]; then
+  XCODE+=(MARKETING_VERSION="$OVERRIDE_VERSION" CURRENT_PROJECT_VERSION="$OVERRIDE_BUILD")
+fi
+XCODE+=(archive)
+"${XCODE[@]}"
 
 APP="$ARCHIVE/Products/Applications/Glance.app"
 [[ -d $APP ]] || { echo "mas-build: no app in $ARCHIVE" >&2; exit 1; }

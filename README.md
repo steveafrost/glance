@@ -71,9 +71,9 @@ changes, including if an updater is added back.
 - **Calendars**: choose which appear, grouped by account.
 - **Week numbers**, highlighted weekdays and first day of week.
 - **Global hotkey** (Carbon, recorded in Settings) and **Open at login**.
-- **Review prompt**: after five normal launches, Glance asks StoreKit for the
-  system review sheet once; QA runs do not count, and it adds no network
-  entitlement.
+- **Review prompt**: on the first calendar presentation at or after five normal
+  launches, Glance asks StoreKit to show its review sheet once; QA runs do not
+  count, Apple decides whether to show it, and it adds no network entitlement.
 
 ## Navigating the calendar
 
@@ -120,6 +120,17 @@ Two steps, both described by files in `script/`.
 |---|---|---|
 | `script/mas-build.sh` | this repo, Xcode 27, `xcodegen`, an Apple Distribution certificate and the "Glance Mac App Store" profile | Generates `Glance.xcodeproj` from `project.yml`, archives, refuses a build with a network entitlement or `get-task-allow`, then packages `build/mas/Glance.pkg` signed with the installer certificate |
 | `script/mas-build.sh --upload` | also an App Store Connect app record and the API key | `altool --validate-app`, then upload |
+
+For a release with an explicit version and build number, set both variables;
+`project.yml` keeps its own defaults when they are unset:
+
+```sh
+GLANCE_VERSION=1.0.5 GLANCE_BUILD=<next-build> script/mas-build.sh
+```
+
+The build number is the next available App Store Connect build, not a local
+counter. Check it in App Store Connect; the script does not query or write the
+store.
 
 Then set the version's text and screenshots in App Store Connect, attach the
 build, and submit. `script/release.sh tag 1.2.0` tags the commit the build came

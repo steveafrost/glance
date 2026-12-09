@@ -17,7 +17,8 @@ final class ReviewPrompt {
     }
 
     /// Call after the calendar window is visible; StoreKit needs a window to
-    /// attach the sheet to.
+    /// attach the sheet to. The request is not a promise: StoreKit decides
+    /// whether to show anything.
     func requestIfNeeded(anchor view: NSView) {
         guard !requestedThisLaunch,
               !isQA,

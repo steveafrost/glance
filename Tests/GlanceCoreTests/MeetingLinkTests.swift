@@ -14,6 +14,22 @@ final class MeetingLinkTests: XCTestCase {
         XCTAssertEqual(provider("https://acme.webex.com/meet/jdoe"), .webex)
     }
 
+    func testDraftProvidersRecognise() {
+        let cases: [(String, MeetingProvider)] = [
+            ("https://facetime.apple.com/join#v=1&p=abc", .facetime),
+            ("https://meet.jit.si/GlanceStandup", .jitsi),
+            ("https://meet.goto.com/123456789", .gotoMeeting),
+            ("https://app.slack.com/huddle/T123/C456", .slack),
+        ]
+        for (string, expected) in cases {
+            XCTAssertEqual(MeetingLinkParser.classify(URL(string: string)!)?.provider, expected, string)
+        }
+        XCTAssertEqual(MeetingProvider.facetime.displayName, "FaceTime")
+        XCTAssertEqual(MeetingProvider.jitsi.displayName, "Jitsi Meet")
+        XCTAssertEqual(MeetingProvider.gotoMeeting.displayName, "GoTo Meeting")
+        XCTAssertEqual(MeetingProvider.slack.displayName, "Slack Huddle")
+    }
+
     func testFindsLinkInsideProse() {
         let notes = """
         Hi team,
