@@ -213,7 +213,7 @@ public enum QuickAddParser {
         if endMinutes != nil && durationMinutes != nil { throw QuickAddError.multipleEnds }
         if durationMinutes != nil && startMinutes == nil { throw QuickAddError.durationWithoutStart }
 
-        let title = tokens.filter { !$0.consumed }.map(.text).joined(separator: " ")
+        let title = tokens.filter { !$0.consumed }.map(\.text).joined(separator: " ")
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-–—,;:")))
         guard !title.isEmpty else { throw QuickAddError.emptyTitle }
 
@@ -282,7 +282,7 @@ public enum QuickAddParser {
                 minutePart = String(minutePart.dropLast(2))
             }
             guard !hourPart.isEmpty, !minutePart.isEmpty,
-                  hourPart.allSatisfy(.isNumber), minutePart.allSatisfy(.isNumber) else { return .none }
+                  hourPart.allSatisfy(\.isNumber), minutePart.allSatisfy(\.isNumber) else { return .none }
             guard hourPart.count <= 2, minutePart.count == 2,
                   let hour = Int(hourPart), let minute = Int(minutePart) else { return .invalid }
             if let suffix {
@@ -303,7 +303,7 @@ public enum QuickAddParser {
             body = String(body.dropLast(2))
         }
         if let suffix {
-            guard !body.isEmpty, body.allSatisfy(.isNumber) else { return .none }
+            guard !body.isEmpty, body.allSatisfy(\.isNumber) else { return .none }
             guard body.count <= 2, let hour = Int(body), (1...12).contains(hour) else { return .invalid }
             let hour24 = (hour % 12) + (suffix == "pm" ? 12 : 0)
             return .valid(hour24 * 60)
