@@ -68,6 +68,13 @@ changes, including if an updater is added back.
   current or about to start. ⌘J joins it.
 - **Events**: create, edit and delete (with confirmation and a this/future
   prompt for repeating events). Declined events are hidden.
+- **Quick add**: type one line above the agenda, such as "Dentist Fri 14:00"
+  or "Lunch with Sam tomorrow 12:30", and press Return to open the event
+  editor with the title, day, time and optional end or duration filled in.
+  It accepts today, tomorrow, weekday names, next <weekday>, 24-hour and
+  12-hour times, ranges (9:30-10:00 or 9:30 to 10:00), durations (for 30
+  minutes or 1h) and all day. No day uses the selected day, no end lasts one
+  hour, and no time makes an all-day event.
 - **Calendars**: choose which appear, grouped by account.
 - **Week numbers**, highlighted weekdays and first day of week.
 - **Global hotkey** (Carbon, recorded in Settings) and **Open at login**.
