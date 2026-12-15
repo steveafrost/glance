@@ -14,10 +14,13 @@ public struct EventDraft: Equatable, Sendable {
     public var location: String
     public var urlText: String
     public var notes: String
+    public var repeatPreset: RepeatPreset
+    public var alertPreset: AlertPreset
 
     public init(eventIdentifier: String? = nil, occurrenceStart: Date? = nil, isRecurring: Bool = false,
                 title: String = "", isAllDay: Bool = false, start: Date, end: Date, calendarID: String?,
-                location: String = "", urlText: String = "", notes: String = "") {
+                location: String = "", urlText: String = "", notes: String = "",
+                repeatPreset: RepeatPreset = .never, alertPreset: AlertPreset = .none) {
         self.eventIdentifier = eventIdentifier
         self.occurrenceStart = occurrenceStart
         self.isRecurring = isRecurring
@@ -29,6 +32,8 @@ public struct EventDraft: Equatable, Sendable {
         self.location = location
         self.urlText = urlText
         self.notes = notes
+        self.repeatPreset = repeatPreset
+        self.alertPreset = alertPreset
     }
 
     public var isNew: Bool { eventIdentifier == nil }

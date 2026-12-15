@@ -51,7 +51,8 @@ actor EventRepository {
                           isRecurring: e.hasRecurrenceRules || e.isDetached,
                           title: e.title ?? "", isAllDay: e.isAllDay, start: e.startDate, end: e.endDate,
                           calendarID: e.calendar?.calendarIdentifier, location: e.location ?? "",
-                          urlText: e.url?.absoluteString ?? "", notes: e.notes ?? "")
+                          urlText: e.url?.absoluteString ?? "", notes: e.notes ?? "",
+                          repeatPreset: Self.repeatPreset(for: e), alertPreset: Self.alertPreset(for: e))
     }
 
     enum RepositoryError: LocalizedError {
@@ -79,6 +80,8 @@ actor EventRepository {
             throw RepositoryError.calendarNotFound
         }
         let dates = draft.normalizedDates(calendar: calendar)
+        let oldRepeat = Self.repeatPreset(for: event)
+        let oldAlert = Self.alertPreset(for: event)
         event.title = draft.trimmedTitle
         event.isAllDay = draft.isAllDay
         event.startDate = dates.start
@@ -89,12 +92,69 @@ actor EventRepository {
         event.url = draft.url
         event.notes = draft.notes.isEmpty ? nil : draft.notes
         if event.timeZone == nil, !draft.isAllDay { event.timeZone = calendar.timeZone }
+        if draft.isNew || draft.repeatPreset != oldRepeat {
+            switch draft.repeatPreset {
+            case .never:
+                event.recurrenceRules = nil
+            case .daily, .weekly, .monthly, .yearly:
+                if let spec = draft.repeatPreset.rule {
+                    event.recurrenceRules = [
+                        EKRecurrenceRule(recurrenceWith: Self.frequency(spec.frequency),
+                                         interval: spec.interval, end: nil),
+                    ]
+                }
+            case .custom:
+                break
+            }
+        }
+        if draft.isNew || draft.alertPreset != oldAlert {
+            switch draft.alertPreset {
+            case .none:
+                event.alarms = nil
+            case .atTime, .minutes5, .minutes10, .minutes15, .minutes30, .minutes60, .dayBefore:
+                if let offset = draft.alertPreset.relativeOffset {
+                    event.alarms = [EKAlarm(relativeOffset: offset)]
+                }
+            case .custom:
+                break
+            }
+        }
         try store.save(event, span: futureEvents ? .futureEvents : .thisEvent, commit: true)
     }
 
     func delete(eventIdentifier: String, occurrenceStart: Date, futureEvents: Bool) throws {
         guard let e = occurrence(id: eventIdentifier, start: occurrenceStart) else { throw RepositoryError.eventNotFound }
         try store.remove(e, span: futureEvents ? .futureEvents : .thisEvent, commit: true)
+    }
+
+    // MARK: - Presets
+
+    private static func repeatPreset(for e: EKEvent) -> RepeatPreset {
+        guard let rule = e.recurrenceRules?.first else { return .never }
+        let frequency: RepeatFrequency
+        switch rule.frequency {
+        case .daily: frequency = .daily
+        case .weekly: frequency = .weekly
+        case .monthly: frequency = .monthly
+        case .yearly: frequency = .yearly
+        default: return .custom
+        }
+        return RepeatPreset(frequency: frequency, interval: rule.interval)
+    }
+
+    private static func alertPreset(for e: EKEvent) -> AlertPreset {
+        guard let alarm = e.alarms?.first else { return .none }
+        guard alarm.absoluteDate == nil else { return .custom }
+        return AlertPreset(offset: alarm.relativeOffset) ?? .custom
+    }
+
+    private static func frequency(_ frequency: RepeatFrequency) -> EKRecurrenceFrequency {
+        switch frequency {
+        case .daily: .daily
+        case .weekly: .weekly
+        case .monthly: .monthly
+        case .yearly: .yearly
+        }
     }
 
     // MARK: - Helpers

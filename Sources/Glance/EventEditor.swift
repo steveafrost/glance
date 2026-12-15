@@ -10,6 +10,9 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
     static let fieldWidth: CGFloat = 248
     static let inset: CGFloat = 16
     static let spacing: CGFloat = 8
+    /// Row of the Notes field: Title, All-day, Starts, Ends, Repeat, Alert,
+    /// Calendar, Location, URL, Notes.
+    private static let notesRow = 9
 
     private var draft: EventDraft
     private let calendars: [CalendarSourceGroup]
@@ -27,6 +30,8 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
     private let allDay = ThemedCheckbox(title: "All-day")
     private let startPicker = NSDatePicker()
     private let endPicker = NSDatePicker()
+    private let repeatPopup = NSPopUpButton()
+    private let alertPopup = NSPopUpButton()
     private let calendarPopup = NSPopUpButton()
     private lazy var locationField = themedTextField(placeholder: "Location or video call", colors: colors)
     private lazy var urlField = themedTextField(placeholder: "https://", colors: colors)
@@ -89,10 +94,14 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         updatePickerElements()
 
         buildCalendarMenu()
-        calendarPopup.isBordered = false
-        calendarPopup.focusRingType = .none
-        calendarPopup.font = .systemFont(ofSize: 13)
-        calendarPopup.contentTintColor = c.primaryText
+        buildRepeatMenu()
+        buildAlertMenu()
+        for popup in [repeatPopup, alertPopup, calendarPopup] {
+            popup.isBordered = false
+            popup.focusRingType = .none
+            popup.font = .systemFont(ofSize: 13)
+            popup.contentTintColor = c.primaryText
+        }
 
         notesView.string = draft.notes
         notesView.font = .systemFont(ofSize: 13)
@@ -124,6 +133,8 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
             [NSGridCell.emptyContentView, allDay],
             [label("Starts"), box(startPicker)],
             [label("Ends"), box(endPicker)],
+            [label("Repeat"), box(repeatPopup, insets: NSEdgeInsets(top: 1, left: 2, bottom: 1, right: 2))],
+            [label("Alert"), box(alertPopup, insets: NSEdgeInsets(top: 1, left: 2, bottom: 1, right: 2))],
             [label("Calendar"), box(calendarPopup, insets: NSEdgeInsets(top: 1, left: 2, bottom: 1, right: 2))],
             [label("Location"), box(locationField)],
             [label("URL"), box(urlField)],
@@ -133,9 +144,9 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         grid.column(at: 0).width = Self.labelWidth
         grid.column(at: 1).xPlacement = .leading
         grid.rowAlignment = .firstBaseline
-        grid.row(at: 7).rowAlignment = .none
-        grid.row(at: 7).yPlacement = .top
-        grid.cell(atColumnIndex: 0, rowIndex: 7).yPlacement = .top
+        grid.row(at: Self.notesRow).rowAlignment = .none
+        grid.row(at: Self.notesRow).yPlacement = .top
+        grid.cell(atColumnIndex: 0, rowIndex: Self.notesRow).yPlacement = .top
         grid.columnSpacing = Self.spacing
         grid.rowSpacing = Self.spacing
         notesLabelTopInset(grid)
@@ -158,7 +169,7 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
             cancelButton.colors = c
             cancelButton.keyEquivalent = "\r"
             [titleField, locationField, urlField].forEach { $0.isEditable = false }
-            [allDay, startPicker, endPicker, calendarPopup].forEach { $0.isEnabled = false }
+            [allDay, startPicker, endPicker, calendarPopup, repeatPopup, alertPopup].forEach { $0.isEnabled = false }
             notesView.isEditable = false
         }
 
@@ -183,11 +194,11 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
 
     /// Line the Notes label up with the first line of text in its box.
     private func notesLabelTopInset(_ grid: NSGridView) {
-        grid.cell(atColumnIndex: 0, rowIndex: 7).customPlacementConstraints = []
-        if let label = grid.cell(atColumnIndex: 0, rowIndex: 7).contentView,
-           let box = grid.cell(atColumnIndex: 1, rowIndex: 7).contentView {
+        grid.cell(atColumnIndex: 0, rowIndex: Self.notesRow).customPlacementConstraints = []
+        if let label = grid.cell(atColumnIndex: 0, rowIndex: Self.notesRow).contentView,
+           let box = grid.cell(atColumnIndex: 1, rowIndex: Self.notesRow).contentView {
             let font = notesView.font ?? .systemFont(ofSize: 13)
-            grid.cell(atColumnIndex: 0, rowIndex: 7).customPlacementConstraints = [
+            grid.cell(atColumnIndex: 0, rowIndex: Self.notesRow).customPlacementConstraints = [
                 label.firstBaselineAnchor.constraint(equalTo: box.topAnchor, constant: 5 + 2 + ceil(font.ascender)),
             ]
         }
@@ -233,6 +244,42 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         else if let first = menu.items.first(where: { $0.representedObject != nil }) { calendarPopup.select(first) }
     }
 
+    private func buildRepeatMenu() {
+        let menu = NSMenu()
+        if draft.repeatPreset == .custom {
+            menu.addItem(presetMenuItem(title: RepeatPreset.custom.title, raw: RepeatPreset.custom.rawValue))
+        }
+        for preset in RepeatPreset.choices {
+            menu.addItem(presetMenuItem(title: preset.title, raw: preset.rawValue))
+        }
+        apply(menu, to: repeatPopup, selected: draft.repeatPreset.rawValue)
+    }
+
+    private func buildAlertMenu() {
+        let menu = NSMenu()
+        if draft.alertPreset == .custom {
+            menu.addItem(presetMenuItem(title: AlertPreset.custom.title, raw: AlertPreset.custom.rawValue))
+        }
+        for preset in AlertPreset.choices {
+            menu.addItem(presetMenuItem(title: preset.title, raw: preset.rawValue))
+        }
+        apply(menu, to: alertPopup, selected: draft.alertPreset.rawValue)
+    }
+
+    private func presetMenuItem(title: String, raw: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.representedObject = raw
+        return item
+    }
+
+    private func apply(_ menu: NSMenu, to popup: NSPopUpButton, selected: String) {
+        menu.autoenablesItems = false
+        popup.menu = menu
+        if let item = menu.items.first(where: { ($0.representedObject as? String) == selected }) {
+            popup.select(item)
+        }
+    }
+
     /// The calendar's colour dot, as in the agenda.
     static func dot(_ color: NSColor) -> NSImage {
         NSImage(size: NSSize(width: 10, height: 10), flipped: false) { r in
@@ -273,6 +320,12 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         d.location = locationField.stringValue
         d.urlText = urlField.stringValue
         d.notes = notesView.string
+        if let raw = repeatPopup.selectedItem?.representedObject as? String, let preset = RepeatPreset(rawValue: raw) {
+            d.repeatPreset = preset
+        }
+        if let raw = alertPopup.selectedItem?.representedObject as? String, let preset = AlertPreset(rawValue: raw) {
+            d.alertPreset = preset
+        }
         return d
     }
 
