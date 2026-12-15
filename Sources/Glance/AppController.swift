@@ -6,7 +6,7 @@ private let log = Logger(subsystem: "com.steveafrost.Glance", category: "app")
 
 /// Wires the status item, calendar window, data model, timers and settings together.
 @MainActor
-final class AppController: NSObject, NSWindowDelegate {
+final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let prefs = Preferences.shared
     private let reviewPrompt = ReviewPrompt()
     private let model = CalendarModel()
@@ -290,6 +290,13 @@ final class AppController: NSObject, NSWindowDelegate {
         agenda.onOpenInCalendar = { [weak self] e in self?.openInCalendar(e) }
         content.accessView.button.target = self
         content.accessView.button.action = #selector(fixAccess)
+        let quickAdd = content.quickAdd
+        quickAdd.field.delegate = self
+        quickAdd.onHeightChange = { [weak self] in
+            guard let self else { return }
+            self.content.needsLayout = true
+            if self.window.isVisible { self.positionWindow(initial: false) }
+        }
     }
 
     private func onNotification(_ name: Notification.Name, center: NotificationCenter = .default, object: AnyObject? = nil,
@@ -407,6 +414,7 @@ final class AppController: NSObject, NSWindowDelegate {
         withAppearance(effective) { colors = ThemeColors.current(for: effective) }
         window.frameView.fillColor = colors.background
         window.frameView.borderColor = colors.divider
+        window.fieldEditorOverride = themedFieldEditor(colors)
         content.apply(colors)
         content.grid.needsDisplay = true
         refreshAll()
@@ -516,8 +524,10 @@ final class AppController: NSObject, NSWindowDelegate {
     func hideCalendar() {
         log.notice("hide")
         closeEditor()
+        if window.firstResponder !== content.grid { window.makeFirstResponder(content.grid) }
         window.orderOut(nil)
         hiddenAt = Date()
+        content.quickAdd.clear()
     }
 
     private var screens: [PopoverPlacement.Screen] {
@@ -632,6 +642,66 @@ final class AppController: NSObject, NSWindowDelegate {
             let draft = EventDraft.new(on: day, now: Date(), calendar: model.calendar, calendarID: calID)
             presentEditor(draft, editable: true, anchor: content.grid, rect: cellRect(for: day))
         }
+    }
+
+    // MARK: Quick add
+
+    private func submitQuickAdd() {
+        guard model.access == .granted else { fixAccess(); return }
+        let result: QuickAddResult
+        do {
+            result = try QuickAddParser.parse(content.quickAdd.field.stringValue, selectedDay: selected,
+                                               now: Date(), calendar: model.calendar)
+        } catch {
+            content.quickAdd.showMessage(error.localizedDescription)
+            return
+        }
+        Task {
+            let defaultID = await model.repository.defaultCalendarID()
+            let writable = model.writableCalendars
+            let calID = writable.contains { $0.id == defaultID } ? defaultID : writable.first?.id
+            guard let calID else {
+                showAlert("No calendar can be edited", "Add or enable a writable calendar in Calendar.app, then try again.")
+                return
+            }
+            let draft = EventDraft(title: result.title, isAllDay: result.isAllDay,
+                                   start: result.start, end: result.end, calendarID: calID)
+            window.makeFirstResponder(content.grid)
+            content.quickAdd.clear()
+            presentEditor(draft, editable: true, anchor: content.quickAdd, rect: content.quickAdd.fieldBox.frame)
+        }
+    }
+
+    func controlTextDidBeginEditing(_ obj: Notification) {
+        if (obj.object as? NSTextField) === content.quickAdd.field {
+            content.quickAdd.fieldBox.focused = true
+        }
+    }
+
+    func controlTextDidEndEditing(_ obj: Notification) {
+        if (obj.object as? NSTextField) === content.quickAdd.field {
+            content.quickAdd.fieldBox.focused = false
+        }
+    }
+
+    func controlTextDidChange(_ obj: Notification) {
+        if (obj.object as? NSTextField) === content.quickAdd.field {
+            content.quickAdd.clearMessage()
+        }
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        guard control === content.quickAdd.field else { return false }
+        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            submitQuickAdd()
+            return true
+        }
+        if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+            content.quickAdd.clearMessage()
+            window.makeFirstResponder(content.grid)
+            return true
+        }
+        return false
     }
 
     private func cellRect(for day: DayKey) -> CGRect {
