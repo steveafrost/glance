@@ -32,6 +32,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var searchMatches: [EventSnapshot] = []
     private var searchSelectedIndex: Int?
     private var searchNow = Date()
+    /// QA only: `--qa-now YYYY-MM-DDTHH:MM` fixes Up next and search time in demo runs.
+    private var qaNow: Date?
     private var searchGeneration = 0
     private var searchTask: Task<Void, Never>?
     private var keyMonitor: Any?
@@ -114,6 +116,15 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             // QA: use this day as today in demo runs, so a fixed month shows both today and the selected day.
             let p = args[i + 1].split(separator: "-").compactMap { Int($0) }
             if p.count == 3 { today = DayKey(year: p[0], month: p[1], day: p[2]) }
+        }
+        if let i = args.firstIndex(of: "--qa-now"), i + 1 < args.count {
+            // QA: fixed clock for Up next and search, so March 2026 demo data is current.
+            let p = args[i + 1].split(whereSeparator: { "-:T".contains($0) }).compactMap { Int($0) }
+            if p.count >= 5 {
+                var c = Calendar(identifier: .gregorian)
+                c.timeZone = .autoupdatingCurrent
+                qaNow = c.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: p[3], minute: p[4]))
+            }
         }
         if let flagIndex = args.firstIndex(of: "--qa-only-calendars"), flagIndex + 1 < args.count {
             // QA: show only calendars whose title matches this comma-separated
@@ -250,6 +261,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 self?.qaDumpEditor(repeatPreset: .custom, alertPreset: .custom,
                                    title: "Existing custom rule", surface: "editor-custom")
             })
+        case "popover-keyboard-test":
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverKeyboardQA() } })
         case "settings-keyboard-test":
             return (delay: 0.5, run: { [weak self] in self?.runSettingsKeyboardQA() })
         case "settings-calendar-keyboard-test":
@@ -302,6 +315,133 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             NSApp.sendEvent(queued)
         }
         RunLoop.current.run(until: Date().addingTimeInterval(0.03))
+    }
+
+    /// Post one app-local key event through the application queue and normal event loop. QA only.
+    private func qaPostPopoverKey(_ keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = []) async {
+        let target: NSWindow = NSApp.keyWindow ?? window
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                                           timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: target.windowNumber, context: nil,
+                                           characters: characters, charactersIgnoringModifiers: characters,
+                                           isARepeat: false, keyCode: keyCode) else { return }
+        NSApp.postEvent(event, atStart: false)
+        if let queued = NSApp.nextEvent(matching: .keyDown, until: Date().addingTimeInterval(0.05),
+                                        inMode: .default, dequeue: true) {
+            NSApp.sendEvent(queued)
+        }
+        try? await Task.sleep(nanoseconds: 60_000_000)
+    }
+
+    private func qaTypePopoverText(_ text: String) async {
+        for ch in text {
+            if ch == " " {
+                await qaPostPopoverKey(49, characters: " ")
+            } else {
+                await qaPostPopoverKey(0, characters: String(ch), modifiers: ch.isUppercase ? [.shift] : [])
+            }
+        }
+    }
+
+    private func qaWaitPopover(_ condition: () -> Bool, attempts: Int = 80) async {
+        for _ in 0..<attempts {
+            if condition() { break }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        try? await Task.sleep(nanoseconds: 150_000_000)
+    }
+
+    private func qaPopoverFocusName() -> String {
+        if editorShown {
+            return editorController?.qaTitleFocused == true ? "editor-title" : "editor"
+        }
+        guard let responder = window.firstResponder as? NSView else { return "none" }
+        if searchOpen, isFocus(responder, on: content.search.field) { return "search" }
+        if isFocus(responder, on: content.quickAdd.field) { return "quickadd" }
+        if isFocus(responder, on: content.grid) { return "grid" }
+        if let join = content.upNext.focusTarget, isFocus(responder, on: join) { return "join" }
+        if isFocus(responder, on: content.agenda.focusTarget) { return "agenda" }
+        return "other"
+    }
+
+    private func qaKeyLine(_ stage: String) -> String {
+        var agendaEvents = 0
+        for row in content.agenda.rows {
+            if case .event = row { agendaEvents += 1 }
+        }
+        let joinLabel = content.upNext.focusTarget?.accessibilityLabel() ?? ""
+        let selected = searchSelectedIndex.map(String.init) ?? ""
+        let selectedTitle = searchSelectedIndex.flatMap { $0 < searchMatches.count ? searchMatches[$0].title : nil } ?? ""
+        let editorState = editorShown ? (editorController?.qaKeyState() ?? "") : "title=|start=|end=|repeat=|alert=|calendar=|editor_title_focused=0"
+        let parts = [
+            "QA_KEY",
+            "stage=\(stage)",
+            "focus=\(qaPopoverFocusName())",
+            "visible=\(window.isVisible ? 1 : 0)",
+            "search=\(searchOpen ? 1 : 0)",
+            "query=\(content.search.field.stringValue)",
+            "matches=\(searchMatches.count)",
+            "selected=\(selected)",
+            "selected_title=\(selectedTitle)",
+            "quickadd=\(content.quickAdd.field.stringValue)",
+            "quickadd_visible=\(content.quickAdd.isHidden ? 0 : 1)",
+            "quickadd_message=\(content.quickAdd.messageLabel.isHidden ? "" : content.quickAdd.messageLabel.stringValue)",
+            "agenda_events=\(agendaEvents)",
+            "editor=\(editorShown ? 1 : 0)",
+            "focus_label=\(joinLabel)",
+            editorState,
+        ]
+        return parts.joined(separator: "|")
+    }
+
+    private func runPopoverKeyboardQA() async {
+        guard window.isVisible else {
+            qaWriteSummary("QA_KEY|stage=error|error=no popover")
+            return
+        }
+        func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
+        log("initial")
+        // d) Up next Join is reachable by Tab and Shift-Tab; never press Space on it.
+        await qaPostPopoverKey(48, characters: "\t"); log("join-tab")
+        await qaPostPopoverKey(48, characters: "\t"); log("agenda-after-join")
+        await qaPostPopoverKey(48, characters: "\t", modifiers: [.shift]); log("join-shift-tab")
+        await qaPostPopoverKey(48, characters: "\t", modifiers: [.shift]); log("grid-after-join")
+        // a) Tab from the grid reaches quick add; type the line and open the editor.
+        await qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-1")
+        await qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-2")
+        await qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-3")
+        await qaTypePopoverText("Dentist Fri 14:00"); log("quickadd-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
+        log("quickadd-editor")
+        // b) Esc closes the editor, keeps the popover, returns focus to the grid.
+        await qaPostPopoverKey(53, characters: "\u{1b}")
+        await qaWaitPopover { !self.editorShown }
+        log("quickadd-esc")
+        // c) Cmd-F opens search; type lunch; move Down and Up; Return opens its event.
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
+        log("search-open")
+        await qaTypePopoverText("lunch")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        log("search-typed")
+        await qaPostPopoverKey(125, characters: "\u{F701}"); log("search-down")
+        await qaPostPopoverKey(126, characters: "\u{F700}"); log("search-up")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
+        log("search-return-editor")
+        await qaPostPopoverKey(53, characters: "\u{1b}")
+        await qaWaitPopover { !self.editorShown }
+        log("search-editor-esc")
+        // e) Esc in a non-empty search closes search only, not the popover.
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
+        await qaTypePopoverText("lunch")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        log("search-esc-before")
+        await qaPostPopoverKey(53, characters: "\u{1b}")
+        log("search-esc")
+        log("final")
     }
 
     private func runSettingsCalendarKeyboardQA() {
@@ -653,7 +793,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     /// Meeting indicator and Up next row: recompute now, then sleep until the next change.
     private func updateMeetingState() {
-        let now = Date()
+        let now = qaNow ?? Date()
         let events = model.events(on: today) + model.events(on: today.adding(days: 1))
         let state = MeetingSchedule.state(events: events, now: now, lead: TimeInterval(prefs.meetingLeadMinutes * 60))
         meeting = state
@@ -926,7 +1066,12 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func newEvent(on day: DayKey) {
         guard model.access == .granted else { fixAccess(); return }
         Task {
-            let defaultID = await model.repository.defaultCalendarID()
+            let defaultID: String?
+            if model.qaDemoData {
+                defaultID = nil
+            } else {
+                defaultID = await model.repository.defaultCalendarID()
+            }
             let writable = model.writableCalendars
             let calID = writable.contains { $0.id == defaultID } ? defaultID : writable.first?.id
             guard calID != nil else {
@@ -945,7 +1090,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let result: QuickAddResult
         do {
             result = try QuickAddParser.parse(content.quickAdd.field.stringValue, selectedDay: selected,
-                                               now: Date(), calendar: model.calendar)
+                                               now: qaNow ?? Date(), calendar: model.calendar)
         } catch {
             content.quickAdd.showMessage(error.localizedDescription)
             return
@@ -1171,15 +1316,22 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         searchTask?.cancel()
         searchTask = nil
         searchLoaded = false
-        let now = Date()
+        let now = qaNow ?? Date()
         searchNow = now
         let range = EventSearch.window(now: now, calendar: model.calendar)
         let calendar = model.calendar
         let ids = prefs.selectedCalendarIDs
         let repo = model.repository
+        let demo = model.qaDemoData
         searchTask = Task { [weak self] in
-            let events = await repo.events(from: range.lowerBound, to: range.upperBound,
+            let events: [EventSnapshot]
+            if demo {
+                let month = MonthKey(year: DemoData.year, month: DemoData.month)
+                events = DemoData.events(in: month, calendarIDs: ids, calendar: calendar).values.flatMap { $0 }
+            } else {
+                events = await repo.events(from: range.lowerBound, to: range.upperBound,
                                            calendarIDs: ids, calendar: calendar)
+            }
             guard let self else { return }
             guard self.searchOpen, self.searchGeneration == generation else { return }
             self.searchTask = nil
