@@ -39,6 +39,8 @@ final class SearchBar: NSView {
         applyText(colors, to: field, placeholder: Self.placeholder)
         field.setAccessibilityLabel(AccessibilityText.searchLabel)
         field.setAccessibilityHelp(AccessibilityText.searchHelp)
+        field.cell?.setAccessibilityLabel(AccessibilityText.searchLabel)
+        field.cell?.setAccessibilityHelp(AccessibilityText.searchHelp)
     }
 
     override func layout() {
