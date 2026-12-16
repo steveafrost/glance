@@ -47,6 +47,9 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let passiveForQA = ProcessInfo.processInfo.arguments.contains("--qa-passive")
 
     override init() {
+        if ProcessInfo.processInfo.arguments.contains("--qa-keys") {
+            NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+        }
         let cal = Calendar.autoupdatingCurrent
         let t = DayKey(date: Date(), calendar: cal)
         today = t
