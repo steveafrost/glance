@@ -336,7 +336,7 @@ run_settings() {
   for v in "$win_w" "$win_h"; do
     [[ "$v" =~ ^[0-9]+$ ]] || fail "$name: missing numeric summary"
   done
-  if grep -Fq "QA_A11Y surface=$name role=AXWindow label="$win_title"" "$NLOG"; then
+  if grep -Fq "QA_A11Y surface=$name role=AXWindow label=\"$win_title\"" "$NLOG"; then
     pass_check "$name: window title exposed ($win_title)"
   else
     fail_check "$name: window title exposed ($win_title)"
@@ -346,7 +346,7 @@ run_settings() {
     settings-appearance) title=Appearance ;;
     settings-calendars) title=Calendars ;;
   esac
-  if grep -Fq "QA_A11Y surface=$name role=AXButton label="$title, selected"" "$NLOG"; then
+  if grep -Fq "QA_A11Y surface=$name role=AXButton label=\"$title, selected\"" "$NLOG"; then
     pass_check "$name: tab selector reports $title selected"
   else
     fail_check "$name: tab selector reports $title selected"
