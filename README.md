@@ -147,7 +147,7 @@ Settings tabs), prints `QA_SUMMARY` geometry and `QA_A11Y` accessibility lines
 from the running app, fails if a PNG is missing, empty or blank or if a printed
 window height disagrees with the sum of its printed parts, and fails if a
 Settings control has no label, the selected tab is missing, a popup has no
-value, or a window title or tab heading is absent.
+value, or a window title or tab heading is absent. It also drives the popover with app-local key events (`popover-keyboard-test`) and checks Tab and Shift-Tab through the Up next Join button, quick add, search, and editor Return and Esc flows, printing `QA_KEY` lines.
 
 `build-app.sh` signs with the first "Apple Development" identity in the
 keychain (override with `GLANCE_SIGN_IDENTITY`, or `-` for ad-hoc). A stable
