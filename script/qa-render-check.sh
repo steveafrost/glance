@@ -221,8 +221,9 @@ run_dump() {
     if [[ "$up" == "Nothing coming up" ]]; then
       expected_upnext="Nothing coming up"
     else
-      up_time=$(printf '%s' "$up" | awk -F ' \| ' '{print $1}')
-      up_title=$(printf '%s' "$up" | awk -F ' \| ' '{print $2}')
+      up_time="${up%% | *}"
+      rest="${up#* | }"
+      up_title="${rest%% | *}"
       expected_upnext="$up_time, $up_title"
     fi
     if grep -Fq "QA_A11Y surface=$name role=AXGroup label=\"$expected_upnext\"" "$NLOG"; then
