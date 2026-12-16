@@ -337,15 +337,17 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func qaPostPopoverReturnAfter(_ delay: TimeInterval) {
         let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            let target: NSWindow = NSApp.modalWindow ?? NSApp.windows.first(where: { $0.isVisible && $0 !== self.window && $0 !== self.editorPanel }) ?? NSApp.keyWindow ?? self.window
-            guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
-                                               timestamp: ProcessInfo.processInfo.systemUptime,
-                                               windowNumber: target.windowNumber, context: nil,
-                                               characters: "\r", charactersIgnoringModifiers: "\r",
-                                               isARepeat: false, keyCode: 36) else { return }
-            if !target.performKeyEquivalent(with: event) {
-                NSApp.postEvent(event, atStart: false)
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let target: NSWindow = NSApp.modalWindow ?? NSApp.windows.first(where: { $0.isVisible && $0 !== self.window && $0 !== self.editorPanel }) ?? NSApp.keyWindow ?? self.window
+                guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                   timestamp: ProcessInfo.processInfo.systemUptime,
+                                                   windowNumber: target.windowNumber, context: nil,
+                                                   characters: "\r", charactersIgnoringModifiers: "\r",
+                                                   isARepeat: false, keyCode: 36) else { return }
+                if !target.performKeyEquivalent(with: event) {
+                    NSApp.postEvent(event, atStart: false)
+                }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
