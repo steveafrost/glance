@@ -18,7 +18,7 @@ jobs:
       - name: Checkout pre-fix keyboard commit
         uses: actions/checkout@v4
         with:
-          ref: 871cd7b
+          ref: 871cd7b2be270b88f090572fd8b2450e57bca6d5
           path: before
       - name: Build pre-fix app
         run: ./script/build-app.sh
