@@ -27,15 +27,14 @@ public enum AccessibilityText {
                                  calendar: Calendar, locale: Locale) -> String {
         var parts = [Agenda.timeText(for: event, on: day, calendar: calendar, locale: locale), event.title]
         let location = event.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !location.isEmpty && MeetingLinkParser.firstLink(in: location) == nil {
+        let locationLink = MeetingLinkParser.firstLink(in: location)
+        if !location.isEmpty && locationLink == nil {
             parts.append(location)
         }
-        if let link = event.meetingURL ?? MeetingLinkParser.firstLink(in: location) {
-            if let provider = MeetingLinkParser.classify(link)?.provider {
-                parts.append("Meeting link: \(provider.displayName)")
-            } else {
-                parts.append("Meeting link")
-            }
+        if let url = event.meetingURL, let link = MeetingLinkParser.classify(url) {
+            parts.append("Meeting link: \(link.provider.displayName)")
+        } else if let locationLink {
+            parts.append("Meeting link: \(locationLink.provider.displayName)")
         }
         return parts.joined(separator: ", ")
     }
