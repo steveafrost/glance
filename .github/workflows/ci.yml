@@ -1,1 +1,17 @@
-
+name: Calendar keyboard identity
+on:
+  push:
+    branches: [fix/calendar-keyboard-identity]
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: ./script/build-app.sh
+      - name: Run tests
+        run: ./script/test.sh
+      - name: Offline check
+        run: ./script/check-offline.sh build/Glance.app
+      - name: QA render and accessibility check
+        run: bash script/qa-render-check.sh
