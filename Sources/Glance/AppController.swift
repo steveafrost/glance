@@ -197,7 +197,9 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                                           charactersIgnoringModifiers: flags.contains(.shift) ? chars.uppercased() : chars,
                                                           isARepeat: false, keyCode: code) else { return }
                 log.notice("qa key \(String(token), privacy: .public)")
-                if key == "tab" {
+                if key == "tab", let settings = self.settings, settings.window?.isVisible == true {
+                    settings.moveFocusForQA(backwards: flags.contains(.shift))
+                } else if key == "tab" {
                     NSApp.postEvent(e, atStart: false)
                 } else {
                     target.sendEvent(e)
