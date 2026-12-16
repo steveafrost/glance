@@ -89,6 +89,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     var currentTabName: String { state.tab.rawValue }
 
+    func moveFocusForQA(backwards: Bool) {
+        state.moveFocus(backwards: backwards)
+    }
+
     private func labelStandardButtons() {
         guard let window else { return }
         for (kind, label) in [(NSWindow.ButtonType.closeButton, AccessibilityText.settingsWindowClose),
