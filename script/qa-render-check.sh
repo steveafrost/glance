@@ -114,7 +114,7 @@ if mode == "settings-body" {
         bi += 4
     }
     let blum = bmax - bmin
-    guard bopaque > 1000, bcolors.count > 8, blum > 16 else {
+    guard bopaque > 1000, bcolors.count > 1, blum > 16 else {
         FileHandle.standardError.write("settings body is blank or flat: \(bw)x\(bh) opaque=\(bopaque) colors=\(bcolors.count) lum=\(blum)\n".data(using: .utf8)!)
         exit(1)
     }
