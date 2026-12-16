@@ -2,6 +2,10 @@ name: Calendars export layout
 on:
   push:
     branches: [fix/calendars-export-layout]
+    paths-ignore:
+      - 'docs/**'
+permissions:
+  contents: write
 jobs:
   test:
     runs-on: macos-26
@@ -23,5 +27,18 @@ jobs:
           sleep 1
           pkill -x Glance 2>/dev/null || true
           grep '^QA_WINDOW ' /tmp/glance-layout.log || true
+      - name: Regenerate Calendars docs images
+        run: |
+          ./script/docs-shots.sh docs
+          git status --short docs
+          git add docs/settings-calendars-latte.png docs/settings-calendars-mocha.png
+          if git diff --cached --quiet; then
+            echo "docs images already current"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Regenerate Settings Calendars docs images"
+            git push origin HEAD:fix/calendars-export-layout
+          fi
       - name: QA render and accessibility check
         run: bash script/qa-render-check.sh
