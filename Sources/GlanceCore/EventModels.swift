@@ -31,11 +31,13 @@ public struct EventSnapshot: Hashable, Sendable, Identifiable {
     public var meetingURL: URL?
     public var isRecurring: Bool
     public var isEditable: Bool
+    public var isDeclined: Bool
 
     public init(eventIdentifier: String, occurrenceStart: Date? = nil, title: String, start: Date, end: Date,
                 isAllDay: Bool = false, calendarID: String = "cal", calendarTitle: String = "Calendar",
                 color: RGBA = RGBA(hex: 0x1E66F5), location: String? = nil, url: URL? = nil,
-                notes: String? = nil, meetingURL: URL? = nil, isRecurring: Bool = false, isEditable: Bool = true) {
+                notes: String? = nil, meetingURL: URL? = nil, isRecurring: Bool = false, isEditable: Bool = true,
+                isDeclined: Bool = false) {
         self.eventIdentifier = eventIdentifier
         self.occurrenceStart = occurrenceStart ?? start
         self.title = title
@@ -51,6 +53,7 @@ public struct EventSnapshot: Hashable, Sendable, Identifiable {
         self.meetingURL = meetingURL
         self.isRecurring = isRecurring
         self.isEditable = isEditable
+        self.isDeclined = isDeclined
     }
 }
 
