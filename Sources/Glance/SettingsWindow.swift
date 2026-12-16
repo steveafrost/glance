@@ -207,13 +207,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     func qaFocusName() -> String { state.currentFocusName }
 
     func qaKeyboardSnapshot(stage: String) -> String {
-        applyAccessibilityFocus(state.focus)
+        if state.focus != nil {
+            let deadline = Date().addingTimeInterval(0.6)
+            while Date() < deadline {
+                if let focus = state.focus, let element = accessibilityElement(for: focus),
+                   element.isAccessibilityFocused?() == true { break }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+        }
         var role = "none"
         var label = ""
+        var identifier = ""
         var focused = false
         if let focus = state.focus, let element = accessibilityElement(for: focus) {
             role = (element.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
             label = element.accessibilityLabel?() ?? ""
+            identifier = element.accessibilityIdentifier?() ?? ""
             focused = element.isAccessibilityFocused?() ?? false
         }
         let responder = window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
@@ -225,7 +234,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
             + "|ax_role=" + role
             + "|ax_label=" + label
             + "|ax_focused=" + (focused ? "1" : "0")
+            + "|ax_id=" + identifier
             + "|" + state.keyboardPreferences
+            + "|selected_ids=" + state.keyboardSelectedIDs
     }
 
     private func labelStandardButtons() {
@@ -543,6 +554,11 @@ final class SettingsState: ObservableObject {
             + " show_event_dots=" + (prefs.showEventDots ? "1" : "0")
             + " calendars=" + selected
             + " theme=" + prefs.theme.rawValue
+    }
+
+    var keyboardSelectedIDs: String {
+        let ids = selected.sorted()
+        return ids.isEmpty ? "none" : ids.joined(separator: ",")
     }
 
     private func focusLabel(_ f: SettingsFocus) -> String {
