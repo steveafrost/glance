@@ -34,6 +34,9 @@ enum WindowQADump {
         window.makeKeyAndOrderFront(nil)
         window.displayIfNeeded()
         view.layoutSubtreeIfNeeded()
+        if ProcessInfo.processInfo.arguments.contains("--qa-keys") {
+            logScrollLayout(in: window.contentView ?? view, root: view, label: label)
+        }
 
         let frame = view.bounds
         guard frame.width > 1, frame.height > 1 else {
@@ -49,6 +52,14 @@ enum WindowQADump {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = cardCtx
         view.cacheDisplay(in: frame, to: cardRep)
+        if let background = window.backgroundColor?.usingColorSpace(.deviceRGB)?.cgColor {
+            let backdrop = cardCtx.cgContext
+            backdrop.saveGState()
+            backdrop.setBlendMode(.destinationOver)
+            backdrop.setFillColor(background)
+            backdrop.fill(frame)
+            backdrop.restoreGState()
+        }
         captureScrollDocuments(in: window.contentView ?? view, root: view, into: cardCtx, scale: scale)
         NSGraphicsContext.restoreGraphicsState()
 
@@ -106,12 +117,61 @@ enum WindowQADump {
         guard let image = docRep.cgImage else { return }
         let clip = scroll.contentView
         let clipRect = root.convert(clip.bounds, from: clip)
-        let docRect = root.convert(document.bounds, from: document)
+        let insets = scroll.contentInsets
+        var docRect = root.convert(document.bounds, from: document)
+        let visibleRect: CGRect
+        // NSScrollView offsets its document below the toolbar through contentInsets;
+        // convert that inset and the document frame into the bitmap context so a
+        // short tab lands under the toolbar instead of over it.
+        if root.isFlipped {
+            visibleRect = CGRect(x: clipRect.minX + insets.left,
+                                 y: clipRect.minY + insets.top,
+                                 width: max(0, clipRect.width - insets.left - insets.right),
+                                 height: max(0, clipRect.height - insets.top - insets.bottom))
+            docRect.origin.x += insets.left
+            docRect.origin.y += insets.top
+        } else {
+            visibleRect = CGRect(x: clipRect.minX + insets.left,
+                                 y: clipRect.minY + insets.bottom,
+                                 width: max(0, clipRect.width - insets.left - insets.right),
+                                 height: max(0, clipRect.height - insets.top - insets.bottom))
+            docRect.origin.x += insets.left
+            docRect.origin.y -= insets.top
+        }
         let cg = ctx.cgContext
         cg.saveGState()
-        cg.clip(to: clipRect)
+        cg.clip(to: visibleRect)
         cg.draw(image, in: docRect)
         cg.restoreGState()
+    }
+
+    @MainActor
+    private static func logScrollLayout(in view: NSView, root: NSView, label: String) {
+        if let scroll = view as? NSScrollView, let document = scroll.documentView {
+            let clip = scroll.contentView
+            let win = scroll.window
+            let clipRect = root.convert(clip.bounds, from: clip)
+            let docRect = root.convert(document.bounds, from: document)
+            let line = "QA_WINDOW label=" + label
+                + " window=" + String(describing: win?.frame ?? .zero)
+                + " contentLayout=" + String(describing: win?.contentLayoutRect ?? .zero)
+                + " rootFrame=" + String(describing: root.frame)
+                + " rootBounds=" + String(describing: root.bounds)
+                + " scrollFrame=" + String(describing: scroll.frame)
+                + " scrollBounds=" + String(describing: scroll.bounds)
+                + " insets=" + String(describing: scroll.contentInsets)
+                + " clipFrame=" + String(describing: clip.frame)
+                + " clipBounds=" + String(describing: clip.bounds)
+                + " clipRect=" + String(describing: clipRect)
+                + " docFrame=" + String(describing: document.frame)
+                + " docBounds=" + String(describing: document.bounds)
+                + " docRect=" + String(describing: docRect)
+                + " docFlipped=" + (document.isFlipped ? "1" : "0")
+                + " clipFlipped=" + (clip.isFlipped ? "1" : "0")
+                + " rootFlipped=" + (root.isFlipped ? "1" : "0")
+            qaWriteSummary(line)
+        }
+        for subview in view.subviews { logScrollLayout(in: subview, root: root, label: label) }
     }
 
     private static func bitmap(size: CGSize, scale: CGFloat) -> NSBitmapImageRep? {
