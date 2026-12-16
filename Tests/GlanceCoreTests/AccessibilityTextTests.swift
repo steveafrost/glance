@@ -14,6 +14,11 @@ final class AccessibilityTextTests: XCTestCase {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
     }
 
+    private func normalize(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{202F}", with: " ")
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+    }
+
     func testDayCellIncludesFullDateCountAndStates() {
         let day = DayKey(year: 2026, month: 3, day: 9)
         let text = AccessibilityText.dayCell(day: day, eventCount: 3, isToday: true, isSelected: true,
@@ -47,7 +52,7 @@ final class AccessibilityTextTests: XCTestCase {
                                   location: "Room 2",
                                   meetingURL: URL(string: "https://meet.google.com/abc-defg-hij"))
         let text = AccessibilityText.agendaRow(event: event, day: day, calendar: calendar, locale: locale)
-        XCTAssertEqual(text, "9:00 AM – 10:00 AM, Standup, Room 2, Meeting link: Google Meet")
+        XCTAssertEqual(normalize(text), "9:00 AM – 10:00 AM, Standup, Room 2, Meeting link: Google Meet")
     }
 
     func testAgendaRowAllDayAndNoExtras() {
@@ -67,7 +72,7 @@ final class AccessibilityTextTests: XCTestCase {
                        "Now, Write release notes")
         let later = EventSnapshot(eventIdentifier: "later", title: "Standup",
                                   start: date(2026, 3, 9, 11, 0), end: date(2026, 3, 9, 11, 30))
-        XCTAssertEqual(AccessibilityText.upNext(event: later, now: now, calendar: calendar, locale: locale),
+        XCTAssertEqual(normalize(AccessibilityText.upNext(event: later, now: now, calendar: calendar, locale: locale)),
                        "11:00 AM, Standup")
         XCTAssertEqual(AccessibilityText.upNext(event: nil, now: now, calendar: calendar, locale: locale),
                        "Nothing coming up")
@@ -78,7 +83,7 @@ final class AccessibilityTextTests: XCTestCase {
                                   start: date(2026, 3, 2, 13, 30), end: date(2026, 3, 2, 14, 30))
         let text = AccessibilityText.searchResult(event: event, calendar: calendar, locale: locale,
                                                   countMessage: "2 events match", isSelected: true)
-        XCTAssertEqual(text, "Monday, March 2, 2026, 1:30 PM – 2:30 PM, Lunch with Priya, 2 events match, selected")
+        XCTAssertEqual(normalize(text), "Monday, March 2, 2026, 1:30 PM – 2:30 PM, Lunch with Priya, 2 events match, selected")
     }
 
     func testSearchResultAllDay() {
