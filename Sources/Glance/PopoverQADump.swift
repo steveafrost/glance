@@ -92,3 +92,61 @@ extension CalendarContentView {
         }
     }
 }
+
+
+/// Write one plain-text QA line to stdout. Unbuffered so it lands before the process exits.
+func qaWriteSummary(_ line: String) {
+    guard let data = (line + "\n").data(using: .utf8) else { return }
+    FileHandle.standardOutput.write(data)
+}
+
+extension CalendarContentView {
+    /// Print the running popover geometry and visible row text for the CI log.
+    func printQAPopoverSummary(surface: String) {
+        qaWriteSummary("QA_SUMMARY surface=\(surface)")
+        guard let window else {
+            qaWriteSummary("QA_SUMMARY error=no-window")
+            return
+        }
+        layoutSubtreeIfNeeded()
+        let windowFrame = window.frame
+        let contentSize = bounds.size
+        let slotHeight = quickAddAreaHeight
+        let upHeight = upNext.isHidden ? 0 : upNext.frame.height
+        let gridHeight = grid.frame.height
+        let agendaHeight = agenda.frame.height
+        let dividerGap = Self.gapAboveDivider + 1 + Self.gapBelowDivider
+        let padding = PopoverWindow.padding * 2
+        qaWriteSummary("QA_SUMMARY kind=popover")
+        qaWriteSummary("QA_SUMMARY window_width=\(Int(windowFrame.width.rounded()))")
+        qaWriteSummary("QA_SUMMARY window_height=\(Int(windowFrame.height.rounded()))")
+        qaWriteSummary("QA_SUMMARY content_width=\(Int(contentSize.width.rounded()))")
+        qaWriteSummary("QA_SUMMARY content_height=\(Int(contentSize.height.rounded()))")
+        qaWriteSummary("QA_SUMMARY header_height=\(Int(Self.headerHeight.rounded()))")
+        qaWriteSummary("QA_SUMMARY quickadd_height=\(Int(slotHeight.rounded()))")
+        qaWriteSummary("QA_SUMMARY upnext_height=\(Int(upHeight.rounded()))")
+        qaWriteSummary("QA_SUMMARY grid_height=\(Int(gridHeight.rounded()))")
+        qaWriteSummary("QA_SUMMARY agenda_height=\(Int(agendaHeight.rounded()))")
+        qaWriteSummary("QA_SUMMARY divider_gap_height=\(Int(dividerGap.rounded()))")
+        qaWriteSummary("QA_SUMMARY window_padding_height=\(Int(padding.rounded()))")
+        qaWriteSummary("QA_SUMMARY arrow_height=\(Int(PopoverWindow.arrowHeight.rounded()))")
+        qaWriteSummary("QA_SUMMARY row=grid \(grid.qaRowText())")
+        if searching {
+            qaWriteSummary("QA_SUMMARY row=search-field value=\(search.field.stringValue)")
+        } else {
+            qaWriteSummary("QA_SUMMARY row=\(quickAdd.qaRowText())")
+        }
+        qaWriteSummary("QA_SUMMARY row=\(upNext.qaRowText())")
+        if searching, showsSearchResults {
+            qaWriteSummary("QA_SUMMARY selected_search=\(searchResults.qaSelectedIndex.map(String.init) ?? "-1")")
+            for row in searchResults.qaRowTexts() {
+                qaWriteSummary("QA_SUMMARY row=search \(row)")
+            }
+        }
+        if !agenda.isHidden {
+            for row in agenda.qaRowTexts() {
+                qaWriteSummary("QA_SUMMARY row=agenda \(row)")
+            }
+        }
+    }
+}
