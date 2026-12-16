@@ -16,6 +16,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build app
         run: ./script/build-app.sh
+      - name: Run tests
+        run: ./script/test.sh
+      - name: Offline check
+        run: ./script/check-offline.sh build/Glance.app
       - name: Capture old docs sizes
         run: |
           mkdir -p /tmp/old-docs
