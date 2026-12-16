@@ -667,7 +667,7 @@ run_settings_keyboard() {
   key_check week-numbers-initial 'show_week_numbers=0' 'keyboard: Appearance switch starts off'
   key_check week-numbers-space 'show_week_numbers=1' 'keyboard: Space turns the Appearance switch on'
   key_check week-numbers-restored 'show_week_numbers=0' 'keyboard: Space restores the Appearance switch off'
-  key_check personal-initial '|ax_role=AXCheckBox|ax_label=Personal|ax_focused=1|' 'keyboard: Calendars switch is a focused AXCheckBox'
+  key_check personal-initial '|ax_role=AXCheckBox|ax_label=Personal, Demo|ax_focused=1|' 'keyboard: Calendars switch is a focused AXCheckBox'
   key_check personal-initial 'calendars=all' 'keyboard: Calendars switch starts on'
   key_check personal-off 'calendars=1' 'keyboard: Space turns the Calendars switch off'
   key_check personal-restored 'calendars=all' 'keyboard: Space restores the Calendars switch on'
@@ -677,6 +677,99 @@ run_settings_keyboard() {
   else
     pass_check "$name: no focused control is AXUnknown"
   fi
+  echo "qa-render-check: $name OK: $LOG.key"
+}
+
+soft_check() {
+  local stage=$1 fragment=$2 desc=$3 line
+  line=$(key_line "$stage")
+  if [[ -n "$line" && "$line" == *"$fragment"* ]]; then
+    pass_check "$desc"
+  else
+    echo "stage $stage missing [$fragment]: $line" >&2
+    echo "qa-render-check: CHECK FAIL $desc" >&2
+    SOFT_BAD=1
+  fi
+}
+soft_ends() {
+  local stage=$1 suffix=$2 desc=$3 line
+  line=$(key_line "$stage")
+  if [[ -n "$line" && "$line" == *"$suffix" ]]; then
+    pass_check "$desc"
+  else
+    echo "stage $stage does not end with [$suffix]: $line" >&2
+    echo "qa-render-check: CHECK FAIL $desc" >&2
+    SOFT_BAD=1
+  fi
+}
+
+run_settings_calendar_keyboard() {
+  local name=settings-calendar-keyboard
+  local suite=com.steveafrost.Glance.qa.twocalendars
+  LOG="$OUTDIR/$name.log"
+  rm -f "$LOG"
+  pkill -x Glance 2>/dev/null || true
+  defaults delete "$suite" >/dev/null 2>&1 || true
+  sleep 0.5
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-today "$TODAY" --qa-demo-data --qa-two-accounts --qa-preferences "$suite" --qa-keys "cmd+comma,tab-calendars,settings-calendar-keyboard-test" > "$LOG" 2>&1 &
+  local pid=$!
+  local i
+  for i in $(seq 1 300); do
+    if grep -q '^QA_KEY|stage=final|' "$LOG"; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  sleep 0.5
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  grep '^QA_KEY|' "$LOG" > "$LOG.key" || true
+  cat "$LOG.key"
+  grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: calendar keyboard test did not finish"
+  SOFT_BAD=0
+  soft_check initial 'focus=none|title=Calendars' 'calendars keyboard: starts on Calendars with no focus'
+  soft_ends initial '|selected_ids=demo-acme-work,demo-studio-work' 'calendars keyboard: initial demo selection has both Work calendars'
+  soft_check focus-general 'focus=General|title=Calendars' 'calendars keyboard: Tab reaches General'
+  soft_check focus-appearance 'focus=Appearance|title=Calendars' 'calendars keyboard: Tab reaches Appearance'
+  soft_check focus-calendars 'focus=Calendars|title=Calendars' 'calendars keyboard: Tab reaches Calendars'
+  soft_check focus-group-acme 'focus=Show or hide all for Acme|' 'calendars keyboard: Tab reaches Acme group control'
+  soft_check focus-group-acme '|ax_role=AXButton|ax_label=Hide all in Acme|ax_focused=1|' 'calendars keyboard: Acme group control is focused with account name'
+  soft_check focus-group-acme '|ax_id=glance.showAll.Acme|' 'calendars keyboard: Acme group control has stable identity'
+  soft_check focus-work-acme 'focus=Work, Acme|' 'calendars keyboard: Tab reaches first Work with account name'
+  soft_check focus-work-acme '|ax_role=AXCheckBox|ax_label=Work, Acme|ax_focused=1|' 'calendars keyboard: first Work is focused with account name'
+  soft_check focus-work-acme '|ax_id=glance.calendar.demo-acme-work|' 'calendars keyboard: first Work focuses its own row'
+  soft_ends focus-work-acme '|selected_ids=demo-acme-work,demo-studio-work' 'calendars keyboard: first Work does not change selection on focus'
+  soft_check focus-group-studio 'focus=Show or hide all for Studio|' 'calendars keyboard: Tab reaches Studio group control'
+  soft_check focus-group-studio '|ax_role=AXButton|ax_label=Hide all in Studio|ax_focused=1|' 'calendars keyboard: Studio group control is focused with account name'
+  soft_check focus-group-studio '|ax_id=glance.showAll.Studio|' 'calendars keyboard: Studio group control has stable identity'
+  soft_check focus-work-studio 'focus=Work, Studio|' 'calendars keyboard: Tab reaches second Work with account name'
+  soft_check focus-work-studio '|ax_role=AXCheckBox|ax_label=Work, Studio|ax_focused=1|' 'calendars keyboard: second Work is focused with account name'
+  soft_check focus-work-studio '|ax_id=glance.calendar.demo-studio-work|' 'calendars keyboard: second Work focuses its own row'
+  soft_ends focus-work-studio '|selected_ids=demo-acme-work,demo-studio-work' 'calendars keyboard: second Work does not change selection on focus'
+  soft_check shift-tab-group-studio 'focus=Show or hide all for Studio|' 'calendars keyboard: Shift-Tab reaches Studio group control'
+  soft_check shift-tab-group-studio '|ax_id=glance.showAll.Studio|' 'calendars keyboard: Shift-Tab focuses Studio group identity'
+  soft_check shift-tab-work-acme 'focus=Work, Acme|' 'calendars keyboard: Shift-Tab reaches first Work again'
+  soft_check shift-tab-work-acme '|ax_id=glance.calendar.demo-acme-work|' 'calendars keyboard: Shift-Tab focuses first Work identity'
+  soft_check tab-group-studio-again 'focus=Show or hide all for Studio|' 'calendars keyboard: Tab returns to Studio group control'
+  soft_check tab-work-studio-again 'focus=Work, Studio|' 'calendars keyboard: Tab returns to second Work'
+  soft_check work-studio-off 'focus=Work, Studio|' 'calendars keyboard: second Work keeps focus after Space'
+  soft_check work-studio-off '|ax_role=AXCheckBox|ax_label=Work, Studio|ax_focused=1|' 'calendars keyboard: second Work stays focused as its own AXCheckBox'
+  soft_check work-studio-off '|ax_id=glance.calendar.demo-studio-work|' 'calendars keyboard: Space toggles the second Work target'
+  soft_ends work-studio-off '|selected_ids=demo-acme-work' 'calendars keyboard: Space disables only the second Work; first Work stays enabled'
+  soft_check work-studio-on 'focus=Work, Studio|' 'calendars keyboard: second Work keeps focus on restore'
+  soft_ends work-studio-on '|selected_ids=demo-acme-work,demo-studio-work' 'calendars keyboard: Space restores both Work calendars'
+  soft_check focus-group-studio-hide 'focus=Show or hide all for Studio|' 'calendars keyboard: Shift-Tab reaches Studio Hide all'
+  soft_check focus-group-studio-hide '|ax_role=AXButton|ax_label=Hide all in Studio|ax_focused=1|' 'calendars keyboard: Studio Hide all is focused with account name'
+  soft_check focus-group-studio-hide '|ax_id=glance.showAll.Studio|' 'calendars keyboard: Studio Hide all focuses its group identity'
+  soft_check group-studio-hide-all 'focus=Show or hide all for Studio|' 'calendars keyboard: Studio group control keeps focus after Hide all'
+  soft_check group-studio-hide-all '|ax_role=AXButton|ax_label=Show all in Studio|ax_focused=1|' 'calendars keyboard: Studio Hide all changes to Show all in Studio'
+  soft_check group-studio-hide-all '|ax_id=glance.showAll.Studio|' 'calendars keyboard: Hide all activates the Studio group, not Acme'
+  soft_ends group-studio-hide-all '|selected_ids=demo-acme-work' 'calendars keyboard: Hide all disables only Studio; Acme unchanged'
+  soft_check group-studio-show-all 'focus=Show or hide all for Studio|' 'calendars keyboard: Studio group control keeps focus after Show all'
+  soft_check group-studio-show-all '|ax_role=AXButton|ax_label=Hide all in Studio|ax_focused=1|' 'calendars keyboard: Studio Show all changes back to Hide all in Studio'
+  soft_ends group-studio-show-all '|selected_ids=demo-acme-work,demo-studio-work' 'calendars keyboard: Show all restores both Work calendars'
+  soft_ends final '|selected_ids=demo-acme-work,demo-studio-work' 'calendars keyboard: final demo selection restored exactly'
+  soft_check final 'meeting_lead=5 agenda_days=7 always_top_right=0 show_week_numbers=0 show_event_dots=1 calendars=all theme=mocha' 'calendars keyboard: other demo preferences restored'
+  [[ $SOFT_BAD -eq 0 ]] || fail "$name: calendar keyboard checks failed"
   echo "qa-render-check: $name OK: $LOG.key"
 }
 
@@ -692,5 +785,6 @@ run_settings settings-appearance appearance
 run_settings settings-calendars calendars
 run_settings_focus
 run_settings_keyboard
+run_settings_calendar_keyboard
 
 echo "qa-render-check: OK ($OUTDIR)"
