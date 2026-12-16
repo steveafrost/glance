@@ -113,6 +113,7 @@ script/test.sh                 # swift test
 script/build-app.sh            # build/Glance.app
 script/build-app.sh --install  # replace /Applications/Glance.app and launch it
 script/docs-shots.sh           # every docs screenshot, both themes
+script/qa-render-check.sh      # run the QA dumps on the built app and check them
 ```
 
 The screenshots in this README are rendered by the app itself:
@@ -121,7 +122,12 @@ into a bitmap instead of reading the screen, and `--qa-demo-data` swaps
 EventKit for an invented calendar, so no personal data is involved and the
 command works on a Mac with no calendar account. The flags are QA-only and
 inert unless passed. `script/docs-shots.sh` drives all of them in Mocha and
-Latte and writes the ten PNGs in `docs/`.
+Latte and writes the ten PNGs in `docs/`. `script/qa-render-check.sh [OUTDIR]`
+builds the app, runs the QA dumps with demo data (quick add message, search,
+three Up next states, Repeat and Alert and Custom editor states), fails if a
+PNG is missing, empty or blank or if a printed window height disagrees with
+the sum of its printed parts, and prints the `QA_SUMMARY` lines from the
+running app.
 
 `build-app.sh` signs with the first "Apple Development" identity in the
 keychain (override with `GLANCE_SIGN_IDENTITY`, or `-` for ad-hoc). A stable
