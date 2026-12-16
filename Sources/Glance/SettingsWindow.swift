@@ -35,6 +35,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     private let state: SettingsState
     private let host: NSHostingView<SettingsView>
     private let scroll: NSScrollView
+    private var focusMonitor: Any?
 
     init(model: CalendarModel) {
         state = SettingsState(model: model)
@@ -61,6 +62,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
+        focusMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let window = self.window, window.isVisible, NSApp.keyWindow === window,
+                  event.keyCode == 48, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
+            window.makeFirstResponder(nil)
+            self.state.moveFocus(backwards: event.modifierFlags.contains(.shift))
+            return nil
+        }
 
         let toolbar = NSToolbar(identifier: "GlanceSettings")
         toolbar.delegate = self
@@ -116,7 +124,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     private func select(_ tab: SettingsTab, animate: Bool) {
         state.tab = tab
+        if state.focus != nil { state.focus = nil }
         window?.title = tab.title
+        window?.setAccessibilityLabel(AccessibilityText.settingsWindowTitle)
         refreshToolbarImages()
         // The new tab reports its height once laid out; fitWindow follows.
         if !animate { fitWindow(animate: false) }
@@ -183,6 +193,31 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     }
 }
 
+enum SettingsFocus: Hashable {
+    case tab(String)
+    case openAtLogin
+    case openLoginItems
+    case hotKey
+    case clearHotKey
+    case icon
+    case clock
+    case clockPattern
+    case meetingLead
+    case alwaysTopRight
+    case agendaLength
+    case showEmptyDays
+    case flavor(String)
+    case matchSystem
+    case systemColors
+    case weekStarts
+    case day(Int)
+    case showWeekNumbers
+    case showEventDots
+    case openPrivacySettings
+    case showAll(String)
+    case calendar(String)
+}
+
 @MainActor
 final class SettingsState: ObservableObject {
     let model: CalendarModel
@@ -198,6 +233,7 @@ final class SettingsState: ObservableObject {
     @Published var tab: SettingsTab = .general
     /// Whether the current tab is taller than the screen allows.
     @Published var scrolls = false
+    @Published var focus: SettingsFocus?
     private(set) var contentHeights: [SettingsTab: CGFloat] = [:]
     var onThemeChange: (() -> Void)?
     var onContentHeight: ((SettingsTab) -> Void)?
@@ -263,6 +299,75 @@ final class SettingsState: ObservableObject {
         prefs.selectedCalendarIDs = r.stored
     }
 
+    var focusOrder: [SettingsFocus] {
+        var order: [SettingsFocus] = SettingsTab.allCases.map { .tab($0.rawValue) }
+        switch tab {
+        case .general:
+            order.append(.openAtLogin)
+            if loginError != nil { order.append(.openLoginItems) }
+            order.append(.hotKey)
+            if prefs.hotKey != nil { order.append(.clearHotKey) }
+            order.append(.icon)
+            order.append(.clock)
+            if SettingsModel.ClockPreset.matching(prefs.clockFormat) == .custom { order.append(.clockPattern) }
+            order += [.meetingLead, .alwaysTopRight, .agendaLength, .showEmptyDays]
+        case .appearance:
+            order += CatppuccinFlavor.allCases.map { .flavor($0.displayName) }
+            order += [.matchSystem, .systemColors, .weekStarts]
+            order += SettingsModel.orderedWeekdays(firstWeekday: prefs.firstWeekday).map { .day($0) }
+            order += [.showWeekNumbers, .showEventDots]
+        case .calendars:
+            if !accessGranted { order.append(.openPrivacySettings) }
+            for group in groups {
+                order.append(.showAll(group.title))
+                for cal in group.calendars { order.append(.calendar(cal.id)) }
+            }
+        }
+        return order
+    }
+
+    func moveFocus(backwards: Bool) {
+        let order = focusOrder
+        guard !order.isEmpty else { return }
+        let next: SettingsFocus
+        if let focus, let idx = order.firstIndex(of: focus) {
+            next = order[(idx + (backwards ? -1 : 1) + order.count) % order.count]
+        } else {
+            next = backwards ? order[order.count - 1] : order[0]
+        }
+        focus = next
+        if ProcessInfo.processInfo.arguments.contains("--qa-keys") {
+            qaWriteSummary("QA_FOCUS tab=" + tab.rawValue + " control=" + focusLabel(next))
+        }
+    }
+
+    private func focusLabel(_ f: SettingsFocus) -> String {
+        switch f {
+        case .tab(let raw): return raw.capitalized
+        case .openAtLogin: return AccessibilityText.settingsOpenAtLogin
+        case .openLoginItems: return "Open Login Items"
+        case .hotKey: return AccessibilityText.settingsShowOrHideCalendar
+        case .clearHotKey: return AccessibilityText.settingsClearShortcut
+        case .icon: return AccessibilityText.settingsIcon
+        case .clock: return AccessibilityText.settingsClock
+        case .clockPattern: return AccessibilityText.settingsClockPattern
+        case .meetingLead: return AccessibilityText.settingsMeetingLead
+        case .alwaysTopRight: return AccessibilityText.settingsAlwaysTopRight
+        case .agendaLength: return AccessibilityText.settingsAgendaLength
+        case .showEmptyDays: return AccessibilityText.settingsShowEmptyDays
+        case .flavor(let name): return "Catppuccin " + name
+        case .matchSystem: return AccessibilityText.settingsMatchSystem
+        case .systemColors: return AccessibilityText.settingsSystemColours
+        case .weekStarts: return AccessibilityText.settingsWeekStarts
+        case .day(let wd): return "Weekday " + String(wd)
+        case .showWeekNumbers: return AccessibilityText.settingsShowWeekNumbers
+        case .showEventDots: return AccessibilityText.settingsShowEventDots
+        case .openPrivacySettings: return "Open Privacy Settings"
+        case .showAll(let group): return "Show or hide all for " + group
+        case .calendar(let id): return groups.flatMap { $0.calendars }.first { $0.id == id }?.title ?? id
+        }
+    }
+
     func binding<T>(_ keyPath: ReferenceWritableKeyPath<Preferences, T>) -> Binding<T> {
         Binding(get: { [prefs] in prefs[keyPath: keyPath] },
                 set: { [prefs, weak self] in prefs[keyPath: keyPath] = $0; self?.objectWillChange.send() })
@@ -290,8 +395,13 @@ struct SettingsTabButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tab.title)
+        .accessibilityLabel(Text(AccessibilityText.settingsTabTitle(tab.title, selected: selected)))
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(p.accent, lineWidth: 2)
+            .padding(-2)
+            .opacity(state.focus == .tab(tab.rawValue) ? 1 : 0)
+            .allowsHitTesting(false))
     }
 }
 
@@ -318,6 +428,7 @@ struct SettingsView: View {
             MainActor.assumeIsolated { state.reportHeight(h, for: state.tab) }
         }
         .id(state.tab)
+        .environmentObject(state)
         .environment(\.palette, state.palette)
         .tint(state.palette.accent)
         .foregroundStyle(state.palette.text)
