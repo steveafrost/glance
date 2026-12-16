@@ -45,6 +45,18 @@ actor EventRepository {
         return EventBucketing.bucket(snapshots, calendar: calendar, range: month.firstDay...month.lastDay)
     }
 
+    /// Events overlapping a half-open date range, for on-demand search.
+    func events(from start: Date, to end: Date, calendarIDs: Set<String>?, calendar: Calendar) -> [EventSnapshot] {
+        let all = store.calendars(for: .event)
+        let cals = calendarIDs.map { ids in all.filter { ids.contains($0.calendarIdentifier) } } ?? all
+        guard !cals.isEmpty else { return [] }
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: cals)
+        return store.events(matching: predicate).compactMap { event -> EventSnapshot? in
+            if Self.isDeclined(event) { return nil }
+            return Self.snapshot(event)
+        }
+    }
+
     func draft(for snapshot: EventSnapshot) -> EventDraft? {
         guard let e = occurrence(id: snapshot.eventIdentifier, start: snapshot.occurrenceStart) else { return nil }
         return EventDraft(eventIdentifier: e.eventIdentifier, occurrenceStart: e.startDate,
