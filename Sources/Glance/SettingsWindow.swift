@@ -36,6 +36,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     private let host: NSHostingView<SettingsView>
     private let scroll: NSScrollView
     private var focusMonitor: Any?
+    private var focusedAX: AnyObject?
 
     init(model: CalendarModel) {
         state = SettingsState(model: model)
@@ -64,11 +65,26 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         labelStandardButtons()
         window.delegate = self
         focusMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, let window = self.window, window.isVisible, event.windowNumber == window.windowNumber,
-                  event.keyCode == 48, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
-            window.makeFirstResponder(nil)
-            self.state.moveFocus(backwards: event.modifierFlags.contains(.shift))
-            return nil
+            guard let self, let window = self.window, window.isVisible,
+                  event.windowNumber == window.windowNumber else { return event }
+            guard event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
+            if event.keyCode == 48 {
+                window.makeFirstResponder(nil)
+                self.state.moveFocus(backwards: event.modifierFlags.contains(.shift))
+                return nil
+            }
+            guard !(window.firstResponder is NSTextView) else { return event }
+            switch event.keyCode {
+            case 36, 49:
+                if self.activateFocusedControl() { return nil }
+            case 126, 124:
+                if self.adjustFocusedControl(by: 1) { return nil }
+            case 125, 123:
+                if self.adjustFocusedControl(by: -1) { return nil }
+            default:
+                break
+            }
+            return event
         }
 
         let toolbar = NSToolbar(identifier: "GlanceSettings")
@@ -82,6 +98,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
 
         state.onThemeChange = { [weak self] in self?.applyTheme() }
         state.onContentHeight = { [weak self] _ in self?.fitWindow(animate: true) }
+        state.onFocusChange = { [weak self] focus in self?.focusDidChange(focus) }
         applyTheme()
     }
 
@@ -89,8 +106,135 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     var currentTabName: String { state.tab.rawValue }
 
-    func moveFocusForQA(backwards: Bool) {
-        state.moveFocus(backwards: backwards)
+    private func focusDidChange(_ focus: SettingsFocus?) {
+        DispatchQueue.main.async { [weak self] in self?.applyAccessibilityFocus(focus) }
+    }
+
+    private func applyAccessibilityFocus(_ focus: SettingsFocus?) {
+        if let old = focusedAX, old.isAccessibilityFocused?() == true {
+            old.setAccessibilityFocused?(false)
+        }
+        focusedAX = nil
+        guard let focus, let element = accessibilityElement(for: focus) else { return }
+        element.setAccessibilityFocused?(true)
+        if element.isAccessibilityFocused?() == true { focusedAX = element }
+    }
+
+    private func accessibilityElement(for focus: SettingsFocus) -> AnyObject? {
+        guard let window else { return nil }
+        let shortWeekdays = Calendar.autoupdatingCurrent.shortWeekdaySymbols
+        func matches(_ obj: AnyObject) -> Bool {
+            let role = (obj.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
+            let label = obj.accessibilityLabel?() ?? ""
+            switch focus {
+            case .tab(let raw):
+                guard let title = SettingsTab(rawValue: raw)?.title, role == "AXButton" else { return false }
+                return label == title || label == title + ", selected"
+            case .openAtLogin: return label == AccessibilityText.settingsOpenAtLogin
+            case .openLoginItems: return label == "Open Login Items"
+            case .hotKey: return label == AccessibilityText.settingsShowOrHideCalendar
+            case .clearHotKey: return label == AccessibilityText.settingsClearShortcut
+            case .icon: return label.hasPrefix(AccessibilityText.settingsIcon + ", ")
+            case .clock: return label.hasPrefix(AccessibilityText.settingsClock + ", ")
+            case .clockPattern: return label == AccessibilityText.settingsClockPattern
+            case .meetingLead: return label == AccessibilityText.settingsMeetingLead
+            case .alwaysTopRight: return label == AccessibilityText.settingsAlwaysTopRight
+            case .agendaLength: return label == AccessibilityText.settingsAgendaLength
+            case .showEmptyDays: return label == AccessibilityText.settingsShowEmptyDays
+            case .flavor(let name): return label == "Catppuccin " + name
+            case .matchSystem: return label == AccessibilityText.settingsMatchSystem
+            case .systemColors: return label == AccessibilityText.settingsSystemColours
+            case .weekStarts: return label.hasPrefix(AccessibilityText.settingsWeekStarts + ", ")
+            case .day(let wd):
+                return wd >= 1 && wd <= shortWeekdays.count && label == shortWeekdays[wd - 1]
+            case .showWeekNumbers: return label == AccessibilityText.settingsShowWeekNumbers
+            case .showEventDots: return label == AccessibilityText.settingsShowEventDots
+            case .openPrivacySettings: return label == "Open Privacy Settings"
+            case .showAll:
+                return role == "AXButton" && (label == "Hide all" || label == "Show all")
+            case .calendar(let id):
+                return label == state.groups.flatMap { $0.calendars }.first { $0.id == id }?.title
+            }
+        }
+        var seen = Set<ObjectIdentifier>()
+        func walk(_ object: Any, depth: Int) -> AnyObject? {
+            guard depth <= 24 else { return nil }
+            let obj = object as AnyObject
+            if let view = obj as? NSView, view.isHidden { return nil }
+            let id = ObjectIdentifier(obj)
+            guard seen.insert(id).inserted else { return nil }
+            if obj.isAccessibilityElement?() == true, matches(obj) { return obj }
+            let children = obj.accessibilityChildren?() ?? []
+            for child in children {
+                if let hit = walk(child, depth: depth + 1) { return hit }
+            }
+            if let view = obj as? NSView {
+                for subview in view.subviews {
+                    if let hit = walk(subview, depth: depth + 1) { return hit }
+                }
+            }
+            return nil
+        }
+        return walk(window, depth: 0)
+    }
+
+    func activateFocusedControl() -> Bool {
+        guard let focus = state.focus else { return false }
+        if let element = accessibilityElement(for: focus), element.accessibilityPerformPress?() == true {
+            return true
+        }
+        if case .tab(let raw) = focus, let tab = SettingsTab(rawValue: raw) {
+            select(tab, animate: true)
+            return true
+        }
+        return state.keyboardActivate()
+    }
+
+    func adjustFocusedControl(by delta: Int) -> Bool {
+        guard let focus = state.focus else { return false }
+        if let element = accessibilityElement(for: focus) {
+            let performed: Bool
+            if delta > 0 {
+                performed = element.accessibilityPerformIncrement?() ?? false
+            } else {
+                performed = element.accessibilityPerformDecrement?() ?? false
+            }
+            if performed { return true }
+        }
+        return state.keyboardAdjust(by: delta)
+    }
+
+    func qaFocusName() -> String { state.currentFocusName }
+
+    func qaKeyboardSnapshot(stage: String) -> String {
+        applyAccessibilityFocus(state.focus)
+        var role = "none"
+        var label = ""
+        var value = ""
+        var focused = false
+        if let focus = state.focus, let element = accessibilityElement(for: focus) {
+            role = (element.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
+            label = element.accessibilityLabel?() ?? ""
+            if let v = element.accessibilityValue?() {
+                if let s = v as? String { value = s }
+                else if let n = v as? NSNumber { value = n.stringValue }
+                else { value = String(describing: v) }
+            }
+            focused = element.isAccessibilityFocused?() ?? false
+        }
+        var appRole = "none"
+        var appLabel = ""
+        let application = NSApp as AnyObject
+        if let appElement = application.accessibilityFocusedUIElement?() as AnyObject? {
+            appRole = (appElement.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
+            appLabel = appElement.accessibilityLabel?() ?? ""
+        }
+        let responder = window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
+        let title = window?.title ?? "nil"
+        return "QA_KEY stage="" + stage + "" focus="" + state.currentFocusName + "" title="" + title
+            + "" responder="" + responder + "" ax_role="" + role + "" ax_label="" + label
+            + "" ax_value="" + value + "" ax_focused=" + (focused ? "1" : "0")
+            + " app_role="" + appRole + "" app_label="" + appLabel + "" " + state.keyboardPreferences
     }
 
     private func labelStandardButtons() {
@@ -249,10 +393,16 @@ final class SettingsState: ObservableObject {
     @Published var tab: SettingsTab = .general
     /// Whether the current tab is taller than the screen allows.
     @Published var scrolls = false
-    @Published var focus: SettingsFocus?
+    @Published var focus: SettingsFocus? {
+        didSet {
+            guard oldValue != focus else { return }
+            onFocusChange?(focus)
+        }
+    }
     private(set) var contentHeights: [SettingsTab: CGFloat] = [:]
     var onThemeChange: (() -> Void)?
     var onContentHeight: ((SettingsTab) -> Void)?
+    var onFocusChange: ((SettingsFocus?) -> Void)?
 
     func reportHeight(_ h: CGFloat, for tab: SettingsTab) {
         guard h > 0, abs((contentHeights[tab] ?? 0) - h) > 0.5 else { return }
@@ -355,6 +505,53 @@ final class SettingsState: ObservableObject {
         if ProcessInfo.processInfo.arguments.contains("--qa-keys") {
             qaWriteSummary("QA_FOCUS tab=" + tab.rawValue + " control=" + focusLabel(next))
         }
+    }
+
+    var currentFocusName: String { focus.map(focusLabel) ?? "none" }
+
+    func keyboardActivate() -> Bool {
+        guard let focus else { return false }
+        switch focus {
+        case .alwaysTopRight:
+            prefs.alwaysTopRight.toggle()
+        case .showEmptyDays:
+            prefs.showEmptyAgendaDays.toggle()
+        case .showWeekNumbers:
+            prefs.showWeekNumbers.toggle()
+        case .showEventDots:
+            prefs.showEventDots.toggle()
+        case .calendar(let id):
+            setCalendar(id, on: !selected.contains(id))
+        default:
+            return false
+        }
+        objectWillChange.send()
+        return true
+    }
+
+    func keyboardAdjust(by delta: Int) -> Bool {
+        guard let focus else { return false }
+        switch focus {
+        case .meetingLead:
+            prefs.meetingLeadMinutes = min(max(prefs.meetingLeadMinutes + delta, 0), 30)
+        case .agendaLength:
+            prefs.agendaDays = min(max(prefs.agendaDays + delta, 1), 31)
+        default:
+            return false
+        }
+        objectWillChange.send()
+        return true
+    }
+
+    var keyboardPreferences: String {
+        let selected = prefs.selectedCalendarIDs.map { String($0.count) } ?? "all"
+        return "meeting_lead=" + String(prefs.meetingLeadMinutes)
+            + " agenda_days=" + String(prefs.agendaDays)
+            + " always_top_right=" + (prefs.alwaysTopRight ? "1" : "0")
+            + " show_week_numbers=" + (prefs.showWeekNumbers ? "1" : "0")
+            + " show_event_dots=" + (prefs.showEventDots ? "1" : "0")
+            + " calendars=" + selected
+            + " theme=" + prefs.theme.rawValue
     }
 
     private func focusLabel(_ f: SettingsFocus) -> String {
