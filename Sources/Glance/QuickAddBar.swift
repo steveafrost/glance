@@ -52,6 +52,8 @@ final class QuickAddBar: NSView {
         applyText(colors, to: field, placeholder: Self.placeholder)
         field.setAccessibilityLabel(AccessibilityText.quickAddLabel)
         field.setAccessibilityHelp(AccessibilityText.quickAddHelp)
+        field.cell?.setAccessibilityLabel(AccessibilityText.quickAddLabel)
+        field.cell?.setAccessibilityHelp(AccessibilityText.quickAddHelp)
     }
 
     func showMessage(_ text: String) {
