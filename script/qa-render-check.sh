@@ -225,7 +225,7 @@ run_dump() {
       up_title=$(printf '%s' "$up" | awk -F ' \| ' '{print $2}')
       expected_upnext="$up_time, $up_title"
     fi
-    if grep -Fq "QA_A11Y surface=$name role=AXGroup label="$expected_upnext"" "$NLOG"; then
+    if grep -Fq "QA_A11Y surface=$name role=AXGroup label=\"$expected_upnext\"" "$NLOG"; then
       pass_check "$name: Up next line matches the drawn row ($expected_upnext)"
     else
       fail_check "$name: Up next line matches the drawn row ($expected_upnext)"
@@ -252,7 +252,7 @@ run_dump() {
       ;;
     upnext-join)
       grep -Fq 'join=true' "$LOG" || fail "$name: Join button missing"
-      if [[ -n "${up_title:-}" ]] && grep -Fq "QA_A11Y surface=$name role=AXButton label="Join Google Meet meeting for $up_title"" "$NLOG"; then
+      if [[ -n "${up_title:-}" ]] && grep -Fq "QA_A11Y surface=$name role=AXButton label=\"Join Google Meet meeting for $up_title\"" "$NLOG"; then
         pass_check "$name: Join button names its event"
       else
         fail_check "$name: Join button names its event"
