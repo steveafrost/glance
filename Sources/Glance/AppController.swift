@@ -356,6 +356,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             return editorController?.qaTitleFocused == true ? "editor-title" : "editor"
         }
         guard let responder = window.firstResponder as? NSView else { return "none" }
+        if searchOpen, isFocus(responder, on: content.search.field) { return "search" }
         if isFocus(responder, on: content.quickAdd.field) { return "quickadd" }
         if isFocus(responder, on: content.grid) { return "grid" }
         if let join = content.upNext.focusTarget, isFocus(responder, on: join) { return "join" }
