@@ -836,7 +836,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 return
             }
             let draft = EventDraft(title: result.title, isAllDay: result.isAllDay,
-                                   start: result.start, end: result.end, calendarID: calID)
+                                   start: result.start, end: result.end, calendarID: calID,
+                                   repeatPreset: result.repeatPreset)
             window.makeFirstResponder(content.grid)
             content.quickAdd.clear()
             presentEditor(draft, editable: true, anchor: content.quickAdd, rect: content.quickAdd.fieldBox.frame)
