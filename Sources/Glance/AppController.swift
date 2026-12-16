@@ -295,7 +295,11 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                            characters: " ", charactersIgnoringModifiers: " ",
                                            isARepeat: false, keyCode: keyCode) else { return }
         NSApp.postEvent(event, atStart: false)
-        RunLoop.current.run(until: Date().addingTimeInterval(0.09))
+        if let queued = NSApp.nextEvent(matching: .keyDown, until: Date().addingTimeInterval(0.15),
+                                        inMode: .default, dequeue: true) {
+            NSApp.sendEvent(queued)
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
     }
 
     private func runSettingsKeyboardQA() {
