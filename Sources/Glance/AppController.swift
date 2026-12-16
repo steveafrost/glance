@@ -385,6 +385,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             "selected_title=\(selectedTitle)",
             "quickadd=\(content.quickAdd.field.stringValue)",
             "quickadd_visible=\(content.quickAdd.isHidden ? 0 : 1)",
+            "quickadd_message=\(content.quickAdd.messageLabel.isHidden ? "" : content.quickAdd.messageLabel.stringValue)",
             "agenda_events=\(agendaEvents)",
             "editor=\(editorShown ? 1 : 0)",
             "focus_label=\(joinLabel)",
@@ -1065,7 +1066,12 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func newEvent(on day: DayKey) {
         guard model.access == .granted else { fixAccess(); return }
         Task {
-            let defaultID = await model.repository.defaultCalendarID()
+            let defaultID: String?
+            if model.qaDemoData {
+                defaultID = nil
+            } else {
+                defaultID = await model.repository.defaultCalendarID()
+            }
             let writable = model.writableCalendars
             let calID = writable.contains { $0.id == defaultID } ? defaultID : writable.first?.id
             guard calID != nil else {
@@ -1084,7 +1090,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let result: QuickAddResult
         do {
             result = try QuickAddParser.parse(content.quickAdd.field.stringValue, selectedDay: selected,
-                                               now: Date(), calendar: model.calendar)
+                                               now: qaNow ?? Date(), calendar: model.calendar)
         } catch {
             content.quickAdd.showMessage(error.localizedDescription)
             return
@@ -1316,9 +1322,16 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let calendar = model.calendar
         let ids = prefs.selectedCalendarIDs
         let repo = model.repository
+        let demo = model.qaDemoData
         searchTask = Task { [weak self] in
-            let events = await repo.events(from: range.lowerBound, to: range.upperBound,
+            let events: [EventSnapshot]
+            if demo {
+                let month = MonthKey(year: DemoData.year, month: DemoData.month)
+                events = DemoData.events(in: month, calendarIDs: ids, calendar: calendar).values.flatMap { $0 }
+            } else {
+                events = await repo.events(from: range.lowerBound, to: range.upperBound,
                                            calendarIDs: ids, calendar: calendar)
+            }
             guard let self else { return }
             guard self.searchOpen, self.searchGeneration == generation else { return }
             self.searchTask = nil
