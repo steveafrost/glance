@@ -433,7 +433,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             "selected_title=\(selectedTitle)",
             "quickadd=\(content.quickAdd.field.stringValue)",
             "quickadd_visible=\(content.quickAdd.isHidden ? 0 : 1)",
-            "quickadd_message=\(content.quickAdd.messageLabel.isHidden ? \"\" : content.quickAdd.messageLabel.stringValue)",
+            "quickadd_message=\(content.quickAdd.messageLabel.isHidden ? "" : content.quickAdd.messageLabel.stringValue)",
             "agenda_events=\(agendaEvents)",
             "agenda_titles=\(qaAgendaTitles())",
             "grid_selected=\(content.grid.model.eventCounts[selected] ?? 0)",
@@ -508,6 +508,9 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         await qaWaitPopover { !self.editorShown }
         log("delete-done")
         qaLogStore("delete-store")
+        log("final")
+    }
+
     private func runPopoverKeyboardQA() async {
         guard window.isVisible else {
             qaWriteSummary("QA_KEY|stage=error|error=no popover")
