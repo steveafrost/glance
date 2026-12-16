@@ -252,6 +252,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             })
         case "settings-keyboard-test":
             return (delay: 0.5, run: { [weak self] in self?.runSettingsKeyboardQA() })
+        case "settings-calendar-keyboard-test":
+            return (delay: 0.5, run: { [weak self] in self?.runSettingsCalendarKeyboardQA() })
         case "dump-settings":
             return (delay: 1.0, run: { [weak self] in
                 guard let self, let window = self.settings?.window else {
@@ -300,6 +302,33 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             NSApp.sendEvent(queued)
         }
         RunLoop.current.run(until: Date().addingTimeInterval(0.03))
+    }
+
+    private func runSettingsCalendarKeyboardQA() {
+        guard let settings, let window = settings.window, window.isVisible else {
+            qaWriteSummary("QA_KEY|stage=error|error=no settings window")
+            return
+        }
+        func log(_ stage: String) { qaWriteSummary(settings.qaKeyboardSnapshot(stage: stage)) }
+        func tab() { qaPostSettingsKey(48) }
+        log("initial")
+        tab(); log("focus-general")
+        tab(); log("focus-appearance")
+        tab(); log("focus-calendars")
+        tab(); log("focus-group-acme")
+        tab(); log("focus-work-acme")
+        tab(); log("focus-group-studio")
+        tab(); log("focus-work-studio")
+        qaPostSettingsKey(48, shift: true); log("shift-tab-group-studio")
+        qaPostSettingsKey(48, shift: true); log("shift-tab-work-acme")
+        tab(); log("tab-group-studio-again")
+        tab(); log("tab-work-studio-again")
+        qaPostSettingsKey(49); log("work-studio-off")
+        qaPostSettingsKey(49); log("work-studio-on")
+        qaPostSettingsKey(48, shift: true); log("focus-group-studio-hide")
+        qaPostSettingsKey(49); log("group-studio-hide-all")
+        qaPostSettingsKey(49); log("group-studio-show-all")
+        log("final")
     }
 
     private func runSettingsKeyboardQA() {
