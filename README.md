@@ -80,6 +80,12 @@ changes, including if an updater is added back.
   "Now" when it is running, and a Join button when it has a meeting link.
   All-day and declined events are skipped; with nothing coming up it says
   "Nothing coming up".
+- **Search**: click the magnifier or press ⌘F to search enabled calendars,
+  from one year back to one year forward. Words match the title, location or
+  notes, ignoring case and accents. Up and Down move through results; Return
+  or a click selects the event's day and opens the event editor. Esc closes
+  search. It shows at most 50 results and a short More matches note when
+  there are more.
 - **Calendars**: choose which appear, grouped by account.
 - **Week numbers**, highlighted weekdays and first day of week.
 - **Global hotkey** (Carbon, recorded in Settings) and **Open at login**.
@@ -95,7 +101,7 @@ changes, including if an updater is added back.
 - ⇧-arrows or h / j / k / l : move the selected day.
 - Space or t : jump to today.
 - Return : new event on the selected day. Double-click a day does the same.
-- Esc : close. ⌘, : Settings. ⌘J : join the current meeting. w : week numbers.
+- Esc : close search or the popover. ⌘, : Settings. ⌘F : search events. ⌘J : join the current meeting. w : week numbers.
 
 ## Building
 
