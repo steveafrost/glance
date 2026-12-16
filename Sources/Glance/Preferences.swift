@@ -7,7 +7,7 @@ final class Preferences {
     static let shared = Preferences()
     static let didChange = Notification.Name("GlancePreferencesDidChange")
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     private enum Key: String {
         case theme, firstWeekday, highlightedWeekdays, showWeekNumbers, showEventDots
@@ -18,6 +18,15 @@ final class Preferences {
     }
 
     private init() {
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "--qa-preferences"), i + 1 < args.count,
+           let suite = UserDefaults(suiteName: args[i + 1]) {
+            // QA runs against a fresh suite, so no real user setting is changed.
+            suite.removePersistentDomain(forName: args[i + 1])
+            defaults = suite
+        } else {
+            defaults = .standard
+        }
         defaults.register(defaults: [
             Key.theme.rawValue: ThemeChoice.catppuccinAuto.rawValue,
             Key.firstWeekday.rawValue: 0, // 0 = follow the system
