@@ -794,7 +794,7 @@ run_popover_keyboard() {
   cat "$LOG.key"
   grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: popover keyboard test did not finish"
   local initial_events
-  initial_events=$(key_line initial | sed -n 's/.*|agenda_events=\([0-9]*\)|editor=.*/\1/p')
+  initial_events=$(key_line initial | sed -n 's/.*|agenda_events=\([0-9]*\)|.*/\1/p')
   key_check initial 'focus=grid|' 'popover keyboard: starts with focus on the grid'
   key_check initial '|visible=1|' 'popover keyboard: popover is visible'
   key_check initial '|focus_label=Join Google Meet meeting for Standup|' 'popover keyboard: Up next Join names Standup'
