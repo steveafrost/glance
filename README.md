@@ -68,13 +68,20 @@ changes, including if an updater is added back.
   current or about to start. ⌘J joins it.
 - **Events**: create, edit and delete (with confirmation and a this/future
   prompt for repeating events). Declined events are hidden.
-- **Quick add**: type one line above the agenda, such as "Dentist Fri 14:00"
-  or "Lunch with Sam tomorrow 12:30", and press Return to open the event
-  editor with the title, day, time and optional end or duration filled in.
-  It accepts today, tomorrow, weekday names, next <weekday>, 24-hour and
-  12-hour times, ranges (9:30-10:00 or 9:30 to 10:00), durations (for 30
-  minutes or 1h) and all day. No day uses the selected day, no end lasts one
-  hour, and no time makes an all-day event.
+- **Quick add**: type one line above the agenda, such as "Dentist Fri 14:00",
+  "Lunch with Sam tomorrow 12:30" or "Standup daily 9:00", and press Return
+  to open the event editor with the title, day, time, repeat and optional end
+  or duration filled in. It accepts today, tomorrow, weekday names, next
+  <weekday>, noon, midnight, 24-hour and 12-hour times, ranges (9:30-10:00 or
+  9:30 to 10:00), durations (for 30 minutes or 1h), relative starts (in 30
+  minutes, in 2 hours) and all day. Repeat words anywhere in the line set
+  Every Day, Every Week, Every Month or Every Year: every day or daily, every
+  week or weekly, every month or monthly, every year, yearly or annually.
+  Unsupported repeats such as every Monday, weekdays, every 2 weeks or every
+  other week show an inline message instead of changing the title. Relative
+  starts use the current time and cannot be combined with a day word or a
+  clock time. No day uses the selected day, no end lasts one hour, and no
+  time makes an all-day event.
 - **Up next**: a fixed one-line row under the quick add field shows the next
   timed event that has not ended yet within 7 days, with its start time or
   "Now" when it is running, and a Join button when it has a meeting link.
