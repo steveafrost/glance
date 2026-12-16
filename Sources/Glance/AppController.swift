@@ -344,7 +344,9 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                                windowNumber: target.windowNumber, context: nil,
                                                characters: "\r", charactersIgnoringModifiers: "\r",
                                                isARepeat: false, keyCode: 36) else { return }
-            NSApp.postEvent(event, atStart: false)
+            if !target.performKeyEquivalent(with: event) {
+                NSApp.postEvent(event, atStart: false)
+            }
         }
         RunLoop.main.add(timer, forMode: .common)
         RunLoop.main.add(timer, forMode: .modalPanel)
