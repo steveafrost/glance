@@ -101,7 +101,7 @@ final class UpNextView: NSView {
     override func layout() {
         super.layout()
         let w = bounds.width
-        caption.frame = CGRect(x: 2, y: 7, width: 40, height: 14)
+        caption.frame = CGRect(x: 2, y: 7, width: 42, height: 14)
         if !messageLabel.isHidden {
             messageLabel.frame = CGRect(x: 46, y: 6, width: max(0, w - 50), height: 16)
             timeLabel.frame = .zero
