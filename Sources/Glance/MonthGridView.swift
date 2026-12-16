@@ -260,4 +260,9 @@ final class MonthGridView: NSView {
             return .character(ch)
         }
     }
+
+    func qaRowText() -> String {
+        "grid month=\(model.grid.month.description) selected=\(model.selected.description) today=\(model.today.description)"
+    }
+
 }

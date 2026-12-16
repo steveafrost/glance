@@ -116,4 +116,12 @@ final class UpNextView: NSView {
         guard let representedEvent else { return }
         onJoin?(representedEvent)
     }
+
+    func qaRowText() -> String {
+        if let e = representedEvent {
+            return "upnext \(timeLabel.stringValue) | \(titleLabel.stringValue) | join=\(!joinButton.isHidden) | event=\(e.eventIdentifier)"
+        }
+        return "upnext Nothing coming up"
+    }
+
 }

@@ -105,6 +105,36 @@ final class AgendaView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate
         }
     }
 
+    func qaRowTexts() -> [String] {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.locale = .autoupdatingCurrent
+        f.setLocalizedDateFormatFromTemplate("EEEEMMMd")
+        var out: [String] = []
+        for row in rows {
+            switch row {
+            case .day(let day):
+                var text = f.string(from: day.startDate(in: calendar)).uppercased()
+                switch today.days(until: day) {
+                case 0: text = "TODAY · " + text
+                case 1: text = "TOMORROW · " + text
+                case -1: text = "YESTERDAY · " + text
+                default: break
+                }
+                out.append("day \(text)")
+            case .noEvents(let day):
+                out.append("no-events \(day.description)")
+            case .event(let e, let day):
+                let time = Agenda.timeText(for: e, on: day, calendar: calendar, locale: .autoupdatingCurrent)
+                let loc = e.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let locPart = !loc.isEmpty && MeetingLinkParser.firstLink(in: loc) == nil ? " | \(loc)" : ""
+                out.append("event \(time) | \(e.title)\(locPart)")
+            }
+        }
+        return out
+    }
+
     // MARK: Actions
 
     @objc private func rowClicked() {

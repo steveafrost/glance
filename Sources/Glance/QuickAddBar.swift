@@ -84,4 +84,10 @@ final class QuickAddBar: NSView {
                                         width: max(0, bounds.width - 4), height: Self.messageHeight)
         }
     }
+
+    func qaRowText() -> String {
+        let message = messageLabel.isHidden ? "" : messageLabel.stringValue
+        return "quickadd field=\(field.stringValue) message=\(message)"
+    }
+
 }

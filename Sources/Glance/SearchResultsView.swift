@@ -121,6 +121,28 @@ final class SearchResultsView: NSScrollView, NSTableViewDataSource, NSTableViewD
         guard row >= 0, row < rows.count, case .event(let e, _) = rows[row] else { return }
         onOpen?(e)
     }
+
+    var qaSelectedIndex: Int? { selectedIndex }
+
+    func qaRowTexts() -> [String] {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.locale = .autoupdatingCurrent
+        f.setLocalizedDateFormatFromTemplate("EEEMMMd")
+        var out: [String] = []
+        for row in rows {
+            switch row {
+            case .event(let e, let day):
+                let dayText = f.string(from: day.startDate(in: calendar))
+                let time = Agenda.timeText(for: e, on: day, calendar: calendar, locale: .autoupdatingCurrent)
+                out.append("event \(dayText) | \(time) | \(e.title)")
+            case .message(let text):
+                out.append("message \(text)")
+            }
+        }
+        return out
+    }
 }
 
 @MainActor
