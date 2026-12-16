@@ -8,9 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source script/xcode-env.sh
 
-OUTDIR=$1
+OUTDIR=${1:-}
 if [[ -z "$OUTDIR" ]]; then OUTDIR=/tmp/glance-qa-render; fi
-DAY=$2
+DAY=${2:-}
 if [[ -z "$DAY" ]]; then DAY=2026-03-09; fi
 APP=build/Glance.app
 
