@@ -9,7 +9,7 @@ final class QuickAddBar: NSView {
     let messageLabel = NSTextField(labelWithString: "")
     var onHeightChange: (() -> Void)?
 
-    static let placeholder = "Quick add: Lunch tomorrow 12:30"
+    static let placeholder = "Quick add: Lunch Fri 12:30"
     private static let boxHeight: CGFloat = 26
     private static let messageHeight: CGFloat = 14
     private static let messageGap: CGFloat = 2
