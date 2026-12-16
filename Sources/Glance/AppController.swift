@@ -475,6 +475,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         log("editor-opened")
         qaPostPopoverReturnAfter(0.8)
         log("delete-before")
+        await qaPostPopoverKey(48, characters: "\t")
         await qaPostPopoverKey(51, characters: "\u{8}", modifiers: [.command])
         await qaWaitPopover { !self.editorShown }
         log("delete-done")
