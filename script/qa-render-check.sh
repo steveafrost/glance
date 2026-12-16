@@ -140,7 +140,9 @@ run_dump() {
   win_h=$(val window_height)
   pad=$(val window_padding_height)
   arrow=$(val arrow_height)
-  [[ "$kind_val" == "$kind" ]] || fail "$name: kind $kind_val != $kind"
+  local expected_kind=$kind
+  if [[ "$kind" == "window" ]]; then expected_kind=editor; fi
+  [[ "$kind_val" == "$expected_kind" ]] || fail "$name: kind $kind_val != $expected_kind"
   local v
   for v in "$win_w" "$win_h" "$pad" "$arrow"; do
     [[ "$v" =~ ^[0-9]+$ ]] || fail "$name: missing numeric summary"
