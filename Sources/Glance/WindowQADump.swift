@@ -108,22 +108,31 @@ enum WindowQADump {
         NSGraphicsContext.restoreGraphicsState()
         guard let image = docRep.cgImage else { return }
         let clip = scroll.contentView
-        let rootHeight = root.bounds.height
-        // The theme frame is flipped (top-left origin); the bitmap context is
-        // bottom-left. Convert the scroll and document rects into the bitmap
-        // context so a short tab with a toolbar inset lands below the toolbar.
-        func inCard(_ rect: NSRect) -> CGRect {
-            if root.isFlipped {
-                return CGRect(x: rect.minX, y: rootHeight - rect.maxY,
-                              width: rect.width, height: rect.height)
-            }
-            return rect
+        let clipRect = root.convert(clip.bounds, from: clip)
+        let insets = scroll.contentInsets
+        var docRect = root.convert(document.bounds, from: document)
+        let visibleRect: CGRect
+        // NSScrollView offsets its document below the toolbar through contentInsets;
+        // convert that inset and the document frame into the bitmap context so a
+        // short tab lands under the toolbar instead of over it.
+        if root.isFlipped {
+            visibleRect = CGRect(x: clipRect.minX + insets.left,
+                                 y: clipRect.minY + insets.top,
+                                 width: max(0, clipRect.width - insets.left - insets.right),
+                                 height: max(0, clipRect.height - insets.top - insets.bottom))
+            docRect.origin.x += insets.left
+            docRect.origin.y += insets.top
+        } else {
+            visibleRect = CGRect(x: clipRect.minX + insets.left,
+                                 y: clipRect.minY + insets.bottom,
+                                 width: max(0, clipRect.width - insets.left - insets.right),
+                                 height: max(0, clipRect.height - insets.top - insets.bottom))
+            docRect.origin.x += insets.left
+            docRect.origin.y -= insets.top
         }
-        let clipRect = inCard(root.convert(clip.bounds, from: clip))
-        let docRect = inCard(root.convert(document.bounds, from: document))
         let cg = ctx.cgContext
         cg.saveGState()
-        cg.clip(to: clipRect)
+        cg.clip(to: visibleRect)
         cg.draw(image, in: docRect)
         cg.restoreGState()
     }
