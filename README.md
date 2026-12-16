@@ -100,7 +100,10 @@ changes, including if an updater is added back.
   selected state; each agenda row with time or All day, title, location and
   meeting link; the Up next row; search results with their count and selected
   state; and every editor control, with the Repeat and Alert values spoken.
-  Month changes, quick add messages and search counts are announced.
+  In the Settings window the same keys reach each control in order with the
+  same theme-coloured focus ring; each tab exposes its selected tab, headings,
+  popups and controls with their current values. Month changes, quick add
+  messages and search counts are announced.
 - **Calendars**: choose which appear, grouped by account.
 - **Week numbers**, highlighted weekdays and first day of week.
 - **Global hotkey** (Carbon, recorded in Settings) and **Open at login**.
@@ -139,10 +142,12 @@ command works on a Mac with no calendar account. The flags are QA-only and
 inert unless passed. `script/docs-shots.sh` drives all of them in Mocha and
 Latte and writes the ten PNGs in `docs/`. `script/qa-render-check.sh [OUTDIR]`
 builds the app, runs the QA dumps with demo data (quick add message, search,
-three Up next states, Repeat and Alert and Custom editor states), fails if a
-PNG is missing, empty or blank or if a printed window height disagrees with
-the sum of its printed parts, and prints the `QA_SUMMARY` lines from the
-running app.
+three Up next states, Repeat and Alert and Custom editor states, and all three
+Settings tabs), prints `QA_SUMMARY` geometry and `QA_A11Y` accessibility lines
+from the running app, fails if a PNG is missing, empty or blank or if a printed
+window height disagrees with the sum of its printed parts, and fails if a
+Settings control has no label, the selected tab is missing, a popup has no
+value, or a window title or tab heading is absent.
 
 `build-app.sh` signs with the first "Apple Development" identity in the
 keychain (override with `GLANCE_SIGN_IDENTITY`, or `-` for ad-hoc). A stable
