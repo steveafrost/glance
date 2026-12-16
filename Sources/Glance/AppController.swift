@@ -295,11 +295,11 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                            characters: " ", charactersIgnoringModifiers: " ",
                                            isARepeat: false, keyCode: keyCode) else { return }
         NSApp.postEvent(event, atStart: false)
-        if let queued = NSApp.nextEvent(matching: .keyDown, until: Date().addingTimeInterval(0.15),
+        if let queued = NSApp.nextEvent(matching: .keyDown, until: Date().addingTimeInterval(0.04),
                                         inMode: .default, dequeue: true) {
             NSApp.sendEvent(queued)
         }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.03))
     }
 
     private func runSettingsKeyboardQA() {
@@ -344,7 +344,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         qaPostSettingsKey(125); log("agenda-min-still")
         repeatKey(126, count: 40); log("agenda-max")
         qaPostSettingsKey(126); log("agenda-max-still")
-        repeatKey(125, count: 30); log("agenda-restored")
+        repeatKey(125, count: 24); log("agenda-restored")
         focus("Appearance"); qaPostSettingsKey(49); log("appearance-tab-selected")
         focus("Show week numbers"); log("week-numbers-initial")
         qaPostSettingsKey(49); log("week-numbers-space")
