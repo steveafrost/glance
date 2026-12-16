@@ -34,6 +34,10 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var searchNow = Date()
     private var searchGeneration = 0
     private var searchTask: Task<Void, Never>?
+    private var keyMonitor: Any?
+    private var announcedMonth: MonthKey?
+    private var lastSearchCountMessage: String?
+    private var searchCountMessage = ""
     private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
     private var referenceItem: NSStatusItem?
     /// `--keep-open`: don't hide on losing focus (for screenshots while testing).
@@ -76,6 +80,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
 
         wireContent()
+        installPopoverKeyMonitor()
         applyTheme()
         observeSystem()
         scheduleClockTick()
@@ -603,12 +608,15 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         // Only the month's own weeks; the agenda takes the rest (AgendaSizing).
         let geometry = GridGeometry(showsWeekNumbers: prefs.showWeekNumbers, rows: grid.visibleRows)
         let rowsChanged = geometry.rows != content.grid.model.geometry.rows
+        content.grid.calendar = model.calendar
         content.grid.model = .init(grid: grid, selected: selected, today: today,
-                                   highlighted: prefs.highlightedWeekdays, dots: dots, geometry: geometry)
+                                   highlighted: prefs.highlightedWeekdays, dots: dots, geometry: geometry,
+                                   eventCounts: byDay.mapValues { $0.count })
 
         let f = DateFormatter()
         f.setLocalizedDateFormatFromTemplate("MMMMyyyy")
         content.monthLabel.stringValue = f.string(from: month.firstDay.startDate(in: model.calendar))
+        if window.isVisible { announceMonthIfNeeded(force: false) }
 
         switch model.access {
         case .granted:
@@ -668,6 +676,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         NSApp.unhideWithoutActivation()
         if passiveForQA { window.orderFrontRegardless() } else { window.makeKeyAndOrderFront(nil) }
         window.makeFirstResponder(content.grid)
+        updatePopoverFieldFocus()
+        announceMonthIfNeeded(force: true)
         reviewPrompt.requestIfNeeded(anchor: content)
         log.notice("show frame=\(NSStringFromRect(self.window.frame), privacy: .public) key=\(self.window.isKeyWindow)")
     }
@@ -826,23 +836,11 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     func controlTextDidBeginEditing(_ obj: Notification) {
-        guard let field = obj.object as? NSTextField else { return }
-        if field === content.quickAdd.field {
-            content.quickAdd.fieldBox.focused = true
-        }
-        if field === content.search.field {
-            content.search.fieldBox.focused = true
-        }
+        updatePopoverFieldFocus()
     }
 
     func controlTextDidEndEditing(_ obj: Notification) {
-        guard let field = obj.object as? NSTextField else { return }
-        if field === content.quickAdd.field {
-            content.quickAdd.fieldBox.focused = false
-        }
-        if field === content.search.field {
-            content.search.fieldBox.focused = false
-        }
+        updatePopoverFieldFocus()
     }
 
     func controlTextDidChange(_ obj: Notification) {
@@ -861,6 +859,14 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 submitQuickAdd()
                 return true
             }
+            if commandSelector == #selector(NSResponder.insertTab(_:)) {
+                movePopoverFocus(backwards: false)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.insertBacktab(_:)) {
+                movePopoverFocus(backwards: true)
+                return true
+            }
             if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
                 content.quickAdd.clearMessage()
                 window.makeFirstResponder(content.grid)
@@ -871,6 +877,14 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if control === content.search.field {
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
                 openSelectedSearchResult()
+                return true
+            }
+            if commandSelector == #selector(NSResponder.insertTab(_:)) {
+                movePopoverFocus(backwards: false)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.insertBacktab(_:)) {
+                movePopoverFocus(backwards: true)
                 return true
             }
             if commandSelector == #selector(NSResponder.moveUp(_:)) {
@@ -888,6 +902,59 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             return false
         }
         return false
+    }
+
+    // MARK: Accessibility
+
+    private func installPopoverKeyMonitor() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return MainActor.assumeIsolated { self.handlePopoverTab(event) }
+        }
+    }
+
+    private func handlePopoverTab(_ event: NSEvent) -> NSEvent? {
+        guard event.keyCode == 48, !editorShown, window.isVisible,
+              event.window === window || NSApp.keyWindow === window,
+              event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
+        movePopoverFocus(backwards: event.modifierFlags.contains(.shift))
+        return nil
+    }
+
+    private func movePopoverFocus(backwards: Bool) {
+        let field = searchOpen ? content.search.field : content.quickAdd.field
+        var targets: [NSView] = [field, content.grid]
+        if let join = content.upNext.focusTarget { targets.append(join) }
+        targets.append(content.agenda.focusTarget)
+        let current = window.firstResponder as? NSView
+        let currentIndex = current.flatMap { r in targets.firstIndex { isFocus(r, on: $0) } }
+        let start = currentIndex ?? (backwards ? 0 : targets.count - 1)
+        let step = backwards ? -1 : 1
+        let next = (start + step + targets.count) % targets.count
+        window.makeFirstResponder(targets[next])
+        content.grid.needsDisplay = true
+        updatePopoverFieldFocus()
+    }
+
+    private func isFocus(_ responder: NSView, on target: NSView) -> Bool {
+        if responder === target { return true }
+        if let field = target as? NSTextField, let editor = field.currentEditor(), responder === editor { return true }
+        return responder.isDescendant(of: target)
+    }
+
+    private func updatePopoverFieldFocus() {
+        let r = window.firstResponder
+        let quickEditor = content.quickAdd.field.currentEditor()
+        let searchEditor = content.search.field.currentEditor()
+        content.quickAdd.fieldBox.focused = r === content.quickAdd.field || (quickEditor != nil && r === quickEditor)
+        content.search.fieldBox.focused = r === content.search.field || (searchEditor != nil && r === searchEditor)
+    }
+
+    private func announceMonthIfNeeded(force: Bool) {
+        guard force || announcedMonth != month else { return }
+        announcedMonth = month
+        announceAccessibility(AccessibilityText.monthHeading(month, calendar: model.calendar, locale: .autoupdatingCurrent))
     }
 
     // MARK: Search
@@ -916,6 +983,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         searchEvents = []
         searchMatches = []
         searchSelectedIndex = nil
+        searchCountMessage = ""
+        lastSearchCountMessage = nil
         content.search.field.stringValue = ""
         content.searching = true
         content.showsSearchResults = false
@@ -928,6 +997,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             content.layoutSubtreeIfNeeded()
         }
         window.makeFirstResponder(content.search.field)
+        updatePopoverFieldFocus()
         reloadSearchEvents()
     }
 
@@ -941,6 +1011,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         searchEvents = []
         searchMatches = []
         searchSelectedIndex = nil
+        searchCountMessage = ""
+        lastSearchCountMessage = nil
         content.search.field.stringValue = ""
         content.search.fieldBox.focused = false
         content.searching = false
@@ -953,6 +1025,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if focusGrid {
             window.makeFirstResponder(content.grid)
         }
+        updatePopoverFieldFocus()
     }
 
     private func reloadSearchEvents() {
@@ -987,6 +1060,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard !EventSearch.isBlank(query) else {
             searchMatches = []
             searchSelectedIndex = nil
+            searchCountMessage = ""
+            lastSearchCountMessage = nil
             content.showsSearchResults = false
             content.searchResults.set(events: [], totalCount: 0, selectedIndex: nil, message: nil, calendar: model.calendar)
             return
@@ -1005,6 +1080,11 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                   selectedIndex: searchSelectedIndex,
                                   message: result.events.isEmpty ? "No events match" : nil,
                                   calendar: model.calendar)
+        searchCountMessage = AccessibilityText.searchCount(totalCount: result.totalCount, hasMore: result.hasMore)
+        if searchCountMessage != lastSearchCountMessage {
+            lastSearchCountMessage = searchCountMessage
+            announceAccessibility(searchCountMessage)
+        }
     }
 
     private func moveSearchSelection(_ delta: Int) {
@@ -1013,6 +1093,13 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let next = min(max(current + delta, 0), searchMatches.count - 1)
         searchSelectedIndex = next
         content.searchResults.setSelectedIndex(next)
+        if next < searchMatches.count {
+            let e = searchMatches[next]
+            announceAccessibility(AccessibilityText.searchResult(event: e, calendar: model.calendar,
+                                                                 locale: .autoupdatingCurrent,
+                                                                 countMessage: searchCountMessage,
+                                                                 isSelected: true))
+        }
     }
 
     private func openSelectedSearchResult() {
