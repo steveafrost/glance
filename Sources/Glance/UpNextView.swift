@@ -101,9 +101,9 @@ final class UpNextView: NSView {
     override func layout() {
         super.layout()
         let w = bounds.width
-        caption.frame = CGRect(x: 2, y: 7, width: 42, height: 14)
+        caption.frame = CGRect(x: 0, y: 7, width: 46, height: 14)
         if !messageLabel.isHidden {
-            messageLabel.frame = CGRect(x: 46, y: 6, width: max(0, w - 50), height: 16)
+            messageLabel.frame = CGRect(x: 48, y: 6, width: max(0, w - 52), height: 16)
             timeLabel.frame = .zero
             titleLabel.frame = .zero
             joinButton.frame = .zero
@@ -112,8 +112,8 @@ final class UpNextView: NSView {
         let joinW: CGFloat = joinButton.isHidden ? 0 : 36
         joinButton.frame = CGRect(x: w - joinW, y: 3, width: joinW, height: 22)
         let timeW: CGFloat = timeLabel.isHidden ? 0 : 50
-        timeLabel.frame = CGRect(x: 46, y: 7, width: timeW, height: 14)
-        let titleX = 46 + (timeLabel.isHidden ? 0 : timeW + 4)
+        timeLabel.frame = CGRect(x: 48, y: 7, width: timeW, height: 14)
+        let titleX = 48 + (timeLabel.isHidden ? 0 : timeW + 4)
         let titleW = max(0, w - titleX - (joinButton.isHidden ? 0 : joinW + 4))
         titleLabel.frame = CGRect(x: titleX, y: 5, width: titleW, height: 18)
     }
