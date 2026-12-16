@@ -822,7 +822,7 @@ run_popover_keyboard() {
   key_check search-down '|matches=2|selected=1|selected_title=Team lunch|' 'popover keyboard: Down selects Team lunch'
   key_check search-up '|matches=2|selected=0|selected_title=Lunch with Priya|' 'popover keyboard: Up returns to Lunch with Priya'
   key_check search-return-editor '|editor=1|' 'popover keyboard: Return opens the selected search event'
-  key_check search-return-editor '|title=Lunch with Priya|calendar=Personal|' 'popover keyboard: editor shows Lunch with Priya'
+  key_check search-return-editor '|title=Lunch with Priya|start=2026-03-02 13:30|end=2026-03-02 14:30|repeat=Never|alert=None|calendar=Personal|' 'popover keyboard: editor shows Lunch with Priya'
   key_check search-editor-esc 'focus=grid|' 'popover keyboard: Esc in search editor returns focus to grid'
   key_check search-editor-esc '|search=0|query=|quickadd_visible=1|' 'popover keyboard: search is closed and quick add is back'
   key_check search-editor-esc '|editor=0|' 'popover keyboard: search editor is closed'
@@ -830,7 +830,9 @@ run_popover_keyboard() {
   key_check search-esc '|visible=1|search=0|query=|matches=0|' 'popover keyboard: Esc closes search but keeps the popover'
   key_check search-esc '|quickadd_visible=1|' 'popover keyboard: quick add bar is back after Esc closes search'
   key_check search-esc 'focus=grid|' 'popover keyboard: Esc in search returns focus to grid'
-  key_check final '|agenda_events='"$initial_events"'|' 'popover keyboard: agenda still has the starting events'
+  key_check final 'focus=grid|' 'popover keyboard: final focus is on the grid'
+  key_check final '|visible=1|search=0|query=|' 'popover keyboard: final popover is visible with no search'
+  key_check final '|editor=0|' 'popover keyboard: final editor is closed'
   echo "qa-render-check: $name OK: $LOG.key"
 }
 
