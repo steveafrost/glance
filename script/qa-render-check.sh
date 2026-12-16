@@ -122,6 +122,78 @@ if mode == "settings-body" {
     exit(0)
 }
 print("\(w)x\(h) opaque=\(opaque)")
+struct CalLayoutCheck {
+    static func pixels(_ image: CGImage, _ rect: CGRect) -> ([UInt8], Int, Int) {
+        let rw = Int(rect.width), rh = Int(rect.height)
+        guard rw > 0, rh > 0, let crop = image.cropping(to: rect),
+              let c = CGContext(data: nil, width: rw, height: rh, bitsPerComponent: 8,
+                                bytesPerRow: rw * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            FileHandle.standardError.write("calendar region crop failed".data(using: .utf8)!)
+            exit(1)
+        }
+        c.draw(crop, in: CGRect(x: 0, y: 0, width: rw, height: rh))
+        guard let data = c.data else { exit(1) }
+        let buf = UnsafeBufferPointer(start: data.bindMemory(to: UInt8.self, capacity: rw * rh * 4), count: rw * rh * 4)
+        return (Array(buf), rw, rh)
+    }
+    static func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> (Int, Int, Int) {
+        let (p, _, _) = pixels(image, CGRect(x: x, y: y, width: 1, height: 1))
+        return (Int(p[0]), Int(p[1]), Int(p[2]))
+    }
+    static func run(_ image: CGImage) -> (failures: [String], report: String) {
+        let w = image.width, h = image.height
+        if w != 1120 || h != 530 {
+            return (["size"], String(w) + "x" + String(h) + " unexpected size")
+        }
+        func stat(_ rect: CGRect, _ bg: (Int, Int, Int)) -> (Int, Int, Int) {
+            let (p, rw, rh) = pixels(image, rect)
+            var opaque = 0, detail = 0, i = 0
+            while i + 3 < p.count {
+                if Int(p[i + 3]) > 16 {
+                    opaque += 1
+                    let d = abs(Int(p[i]) - bg.0) + abs(Int(p[i + 1]) - bg.1) + abs(Int(p[i + 2]) - bg.2)
+                    if d > 35 { detail += 1 }
+                }
+                i += 4
+            }
+            return (opaque, detail, rw * rh)
+        }
+        let hbg = pixel(image, 900, 50)
+        let bg1 = pixel(image, 600, 325)
+        let bg2 = pixel(image, 600, 407)
+        var failures: [String] = []
+        var report: [String] = []
+        func check(_ name: String, _ rect: CGRect, _ bg: (Int, Int, Int), _ minOpaque: Int, _ minDetail: Int) {
+            let s = stat(rect, bg)
+            report.append(name + "=" + String(s.0) + "/" + String(s.2) + ",detail=" + String(s.1))
+            if s.0 < minOpaque || s.1 < minDetail { failures.append(name) }
+        }
+        check("window-1", CGRect(x: 58, y: 45, width: 28, height: 56), hbg, 1489, 70)
+        check("window-2", CGRect(x: 104, y: 45, width: 28, height: 56), hbg, 1489, 70)
+        check("window-3", CGRect(x: 150, y: 45, width: 28, height: 56), hbg, 1489, 70)
+        check("tabs", CGRect(x: 480, y: 45, width: 160, height: 60), hbg, 9120, 600)
+        check("row1", CGRect(x: 80, y: 300, width: 960, height: 50), bg1, 45600, 1000)
+        check("row1-label", CGRect(x: 80, y: 300, width: 220, height: 50), bg1, 10450, 400)
+        check("row1-switch", CGRect(x: 920, y: 300, width: 120, height: 50), bg1, 5700, 400)
+        check("row2", CGRect(x: 80, y: 382, width: 960, height: 50), bg2, 45600, 1000)
+        check("row2-label", CGRect(x: 80, y: 382, width: 220, height: 50), bg2, 10450, 400)
+        check("row2-switch", CGRect(x: 920, y: 382, width: 120, height: 50), bg2, 5700, 400)
+        check("card-bottom", CGRect(x: 80, y: 460, width: 960, height: 30), bg2, 27360, 0)
+        return (failures, report.joined(separator: " "))
+    }
+}
+if mode == "settings-calendars-layout" {
+    let result = CalLayoutCheck.run(img)
+    print(String(w) + "x" + String(h) + " " + result.report)
+    if !result.failures.isEmpty {
+        FileHandle.standardError.write(("calendars layout failed: " + result.failures.joined(separator: ",")).data(using: .utf8)!)
+        exit(1)
+    }
+    print("calendars layout ok")
+    exit(0)
+}
+
 SWIFT
 
 swiftc -O "$WORK/extract.swift" -o "$WORK/extract"
@@ -157,6 +229,15 @@ check_docs_settings_bodies() {
     else
       echo "qa-render-check: CHECK FAIL docs $f body: $out" >&2
       bad=1
+    fi
+    if [[ "$f" == *settings-calendars* ]]; then
+      local layout
+      if layout=$("$WORK/check" "$f" settings-calendars-layout 2>&1); then
+        pass_check "docs $f calendars layout ($layout)"
+      else
+        echo "qa-render-check: CHECK FAIL docs $f calendars layout: $layout" >&2
+        bad=1
+      fi
     fi
   done
   [[ $bad -eq 0 ]] || fail "checked-in docs settings images have blank or flat bodies"
@@ -370,6 +451,14 @@ run_settings() {
   [[ -s "$png" ]] || fail "$name: PNG is empty"
   local checked
   if ! checked=$("$WORK/check" "$png" settings-body 2>&1); then fail "$name: $checked"; fi
+  if [[ "$name" == "settings-calendars" ]]; then
+    local layout
+    if layout=$("$WORK/check" "$png" settings-calendars-layout 2>&1); then
+      pass_check "$name: calendars layout ($layout)"
+    else
+      fail_check "$name: calendars layout: $layout"
+    fi
+  fi
   grep -q '^QA_SUMMARY ' "$LOG" || fail "$name: no QA_SUMMARY in stdout"
   echo "--- $name ($checked) ---"
   grep '^QA_SUMMARY ' "$LOG"
