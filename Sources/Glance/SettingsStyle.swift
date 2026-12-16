@@ -219,6 +219,7 @@ struct ThemedStepper: View {
         .accessibilityRepresentation {
             Stepper(value: $value, in: range) { Text(label) }
         }
+        .focusable()
     }
 
     private func step(_ symbol: String, by delta: Int) -> some View {
