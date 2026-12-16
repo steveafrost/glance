@@ -910,16 +910,20 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
-            return MainActor.assumeIsolated { self.handlePopoverTab(event) }
+            var consumed = false
+            MainActor.assumeIsolated {
+                consumed = self.handlePopoverTab(event)
+            }
+            return consumed ? nil : event
         }
     }
 
-    private func handlePopoverTab(_ event: NSEvent) -> NSEvent? {
+    private func handlePopoverTab(_ event: NSEvent) -> Bool {
         guard event.keyCode == 48, !editorShown, window.isVisible,
               event.window === window || NSApp.keyWindow === window,
-              event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
+              event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return false }
         movePopoverFocus(backwards: event.modifierFlags.contains(.shift))
-        return nil
+        return true
     }
 
     private func movePopoverFocus(backwards: Bool) {
