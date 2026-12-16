@@ -1311,7 +1311,10 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     @objc func openSettings(_ sender: Any?) {
         hideCalendar()
-        if settings == nil { settings = SettingsWindowController(model: model) }
+        if settings == nil {
+            NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+            settings = SettingsWindowController(model: model)
+        }
         settings?.show()
     }
 }
