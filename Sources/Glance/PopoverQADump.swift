@@ -113,35 +113,18 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
     var seen = Set<ObjectIdentifier>()
     func walk(_ object: Any, depth: Int) {
         guard depth <= 24 else { return }
-        guard let obj = object as? NSObject else { return }
+        let obj = object as AnyObject
         if let view = obj as? NSView, view.isHidden { return }
         let id = ObjectIdentifier(obj)
         guard seen.insert(id).inserted else { return }
-        let ax = obj as? any NSAccessibilityProtocol
-        let role = ax?.accessibilityRole()?.rawValue ?? ""
-        let label = ax?.accessibilityLabel() ?? ""
-        let value = qaA11YString(ax?.accessibilityValue())
-        let help = ax?.accessibilityHelp() ?? ""
-        let enabled = ax?.isAccessibilityEnabled() ?? true
-        let isElement = ax?.isAccessibilityElement() ?? false
+        let role = (obj.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
+        let label = obj.accessibilityLabel?() ?? ""
+        let value = qaA11YString(obj.accessibilityValue?())
+        let help = obj.accessibilityHelp?() ?? ""
+        let enabled = obj.isAccessibilityEnabled?() ?? true
+        let isElement = obj.isAccessibilityElement?() ?? false
         if isElement || role == "AXWindow" {
             qaWriteSummary("QA_A11Y surface=\(surface) role=\(role) label=\"\(qaA11YEscaped(label))\" value=\"\(qaA11YEscaped(value))\" help=\"\(qaA11YEscaped(help))\" enabled=\(enabled ? "true" : "false")")
-        }
-        if let view = obj as? NSView {
-            let cls = String(describing: type(of: obj))
-            if cls.contains("Hosting") {
-                let kids = ax?.accessibilityChildren() ?? []
-                let flag = String(describing: NSApplication.shared.value(forKey: "accessibilityEnhancedUserInterface"))
-                qaWriteSummary("QA_TREE class=" + cls + " role=" + role + " flag=" + flag + " axChildren=" + String(kids.count) + " subviews=" + String(view.subviews.count))
-                for k in kids {
-                    let krole = (k as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
-                    qaWriteSummary("QA_TREE child class=" + String(describing: type(of: k)) + " role=" + krole)
-                }
-                for s in view.subviews.prefix(30) {
-                    let srole = (s as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
-                    qaWriteSummary("QA_TREE subview class=" + String(describing: type(of: s)) + " role=" + srole)
-                }
-            }
         }
         if let table = obj as? NSTableView {
             table.layoutSubtreeIfNeeded()
@@ -154,7 +137,7 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
                 }
             }
         }
-        var children = ax?.accessibilityChildren() ?? []
+        var children = obj.accessibilityChildren?() ?? []
         if let view = obj as? NSView {
             children.append(contentsOf: view.subviews)
         }
