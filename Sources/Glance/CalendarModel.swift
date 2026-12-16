@@ -118,8 +118,10 @@ final class CalendarModel {
     private func fetchMissing() {
         guard access == .granted else { return }
         let today = DayKey(date: Date(), calendar: calendar)
-        // Today and tomorrow always stay loaded for the meeting indicator.
-        let months = Array(Set(wanted + [today.monthKey, today.adding(days: 1).monthKey]))
+        // Today through the next 7 days stay loaded for the meeting indicator and Up next.
+        var keep = Set(wanted)
+        for offset in 0...7 { keep.insert(today.adding(days: offset).monthKey) }
+        let months = Array(keep)
         let missing = cache.missing(for: months).sorted()
         guard !missing.isEmpty else { return }
         let generation = cache.begin(missing)
