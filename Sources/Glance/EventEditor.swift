@@ -380,6 +380,21 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         }
     }
 
+    var qaTitleFocused: Bool {
+        guard let win = view.window else { return false }
+        if win.firstResponder === titleField { return true }
+        if let editor = titleField.currentEditor(), win.firstResponder === editor { return true }
+        return false
+    }
+
+    func qaKeyState() -> String {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return "title=\(titleField.stringValue)|start=\(f.string(from: startPicker.dateValue))|end=\(f.string(from: endPicker.dateValue))|repeat=\(repeatPopup.titleOfSelectedItem ?? "")|alert=\(alertPopup.titleOfSelectedItem ?? "")|calendar=\(calendarPopup.titleOfSelectedItem ?? "")|editor_title_focused=\(qaTitleFocused ? 1 : 0)"
+    }
+
     func qaSummaryRows() -> [String] {
         let f = DateFormatter()
         f.calendar = calendar
