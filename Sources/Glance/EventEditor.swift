@@ -354,6 +354,27 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         }
     }
 
+    func qaSummaryRows() -> [String] {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.locale = .autoupdatingCurrent
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        return [
+            "Title | \(titleField.stringValue)",
+            "All-day | \(allDay.isOn ? "on" : "off")",
+            "Starts | \(f.string(from: startPicker.dateValue))",
+            "Ends | \(f.string(from: endPicker.dateValue))",
+            "Repeat | \(repeatPopup.titleOfSelectedItem ?? "")",
+            "Alert | \(alertPopup.titleOfSelectedItem ?? "")",
+            "Calendar | \(calendarPopup.titleOfSelectedItem ?? "")",
+            "Location | \(locationField.stringValue)",
+            "URL | \(urlField.stringValue)",
+            "Notes | \(notesView.string)",
+        ]
+    }
+
     @objc private func saveClicked() {
         let d = collect()
         if let error = d.validate(calendar: calendar) {
