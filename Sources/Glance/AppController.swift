@@ -47,6 +47,9 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let passiveForQA = ProcessInfo.processInfo.arguments.contains("--qa-passive")
 
     override init() {
+        if ProcessInfo.processInfo.arguments.contains("--qa-keys") {
+            NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+        }
         let cal = Calendar.autoupdatingCurrent
         let t = DayKey(date: Date(), calendar: cal)
         today = t
@@ -188,13 +191,19 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self else { return }
                 // Keys go to the key window (the editor when it is open).
-                let target = NSApp.keyWindow ?? self.window
+                let target = NSApp.keyWindow ?? self.settings?.window ?? self.window
                 guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
                                                           windowNumber: target.windowNumber, context: nil, characters: chars,
                                                           charactersIgnoringModifiers: flags.contains(.shift) ? chars.uppercased() : chars,
                                                           isARepeat: false, keyCode: code) else { return }
                 log.notice("qa key \(String(token), privacy: .public)")
-                target.sendEvent(e)
+                if key == "tab", let settings = self.settings, settings.window?.isVisible == true {
+                    settings.moveFocusForQA(backwards: flags.contains(.shift))
+                } else if key == "tab" {
+                    NSApp.postEvent(e, atStart: false)
+                } else {
+                    target.sendEvent(e)
+                }
                 log.notice("qa state month=\(self.month.description, privacy: .public) selected=\(self.selected.description, privacy: .public) visible=\(self.window.isVisible) editor=\(self.editorShown) settings=\(self.settings?.window?.isVisible == true)")
             }
             delay += 0.4
@@ -248,7 +257,18 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                     log.notice("qa dump-settings: no settings window")
                     return
                 }
-                WindowQADump.publish(window, label: "settings")
+                let tab = self.settings?.currentTabName ?? "unknown"
+                let surface = "settings-" + tab
+                let frame = window.frame
+                qaWriteSummary("QA_SUMMARY surface=" + surface)
+                qaWriteSummary("QA_SUMMARY kind=settings")
+                qaWriteSummary("QA_SUMMARY window_width=" + String(Int(frame.width.rounded())))
+                qaWriteSummary("QA_SUMMARY window_height=" + String(Int(frame.height.rounded())))
+                qaWriteSummary("QA_SUMMARY window_title=" + window.title)
+                qaWriteSummary("QA_SUMMARY window_padding_height=0")
+                qaWriteSummary("QA_SUMMARY arrow_height=0")
+                qaPrintAccessibilityTree(root: window, surface: surface)
+                WindowQADump.publish(window, label: surface)
             })
         case "dump-editor":
             // Pair with `edit-first`: opening the editor awaits an async draft,
@@ -1297,7 +1317,10 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     @objc func openSettings(_ sender: Any?) {
         hideCalendar()
-        if settings == nil { settings = SettingsWindowController(model: model) }
+        if settings == nil {
+            NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+            settings = SettingsWindowController(model: model)
+        }
         settings?.show()
     }
 }

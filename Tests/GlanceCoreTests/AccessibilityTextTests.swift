@@ -115,4 +115,28 @@ final class AccessibilityTextTests: XCTestCase {
         XCTAssertEqual(AccessibilityText.joinButton(providerName: nil, title: "Standup"),
                        "Join meeting for Standup")
     }
+
+    func testSettingsTabTitleReportsSelection() {
+        XCTAssertEqual(AccessibilityText.settingsTabTitle("General", selected: true), "General, selected")
+        XCTAssertEqual(AccessibilityText.settingsTabTitle("Appearance", selected: false), "Appearance")
+    }
+
+    func testSettingsPopupLabelIncludesCurrentValue() {
+        XCTAssertEqual(AccessibilityText.settingsPopupLabel("Icon", value: "Outline"), "Icon, Outline")
+        XCTAssertEqual(AccessibilityText.settingsPopupLabel("Icon", value: ""), "Icon")
+    }
+
+    func testSettingsSwitchValueReadsOnAndOff() {
+        XCTAssertEqual(AccessibilityText.settingsSwitchValue(isOn: true), "On")
+        XCTAssertEqual(AccessibilityText.settingsSwitchValue(isOn: false), "Off")
+    }
+
+    func testSettingsLabelsAreNotEmpty() {
+        XCTAssertEqual(AccessibilityText.settingsWindowTitle, "Glance Settings")
+        XCTAssertFalse(AccessibilityText.settingsClockPattern.isEmpty)
+        XCTAssertFalse(AccessibilityText.settingsWindowTitle.isEmpty)
+        XCTAssertEqual(AccessibilityText.settingsWindowClose, "Close")
+        XCTAssertEqual(AccessibilityText.settingsWindowMinimize, "Minimize")
+        XCTAssertEqual(AccessibilityText.settingsWindowZoom, "Zoom")
+    }
 }

@@ -46,7 +46,7 @@ struct SettingsSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
-                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.overlay0).padding(.leading, 12)
+                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.overlay0).padding(.leading, 12).accessibilityAddTraits(.isHeader)
             }
             SettingsCard { content }
         }
@@ -121,6 +121,7 @@ struct SettingsNote: View {
 
 /// An accent-tinted switch drawn from the palette.
 struct ThemedSwitchStyle: ToggleStyle {
+    var label: String
     @Environment(\.palette) private var p
     @Environment(\.isEnabled) private var enabled
 
@@ -137,14 +138,15 @@ struct ThemedSwitchStyle: ToggleStyle {
             .animation(.easeOut(duration: 0.12), value: configuration.isOn)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("Toggle"))
-        .accessibilityValue(Text(configuration.isOn ? "On" : "Off"))
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(AccessibilityText.settingsSwitchValue(isOn: configuration.isOn)))
     }
 }
 
 struct ThemedSwitch: View {
     @Binding var isOn: Bool
-    var body: some View { Toggle("", isOn: $isOn).labelsHidden().toggleStyle(ThemedSwitchStyle()) }
+    var label: String
+    var body: some View { Toggle("", isOn: $isOn).labelsHidden().toggleStyle(ThemedSwitchStyle(label: label)) }
 }
 
 /// A themed pop-up menu: surface0 field, the current choice and a chevron;
@@ -153,6 +155,7 @@ struct ThemedMenuPicker<Value: Hashable>: View {
     @Binding var selection: Value
     var options: [(value: Value, title: String)]
     var width: CGFloat? = nil
+    var label: String
     @Environment(\.palette) private var p
 
     var body: some View {
@@ -164,7 +167,7 @@ struct ThemedMenuPicker<Value: Hashable>: View {
             .labelsHidden()
         } label: {
             HStack(spacing: 6) {
-                Text(options.first { $0.value == selection }?.title ?? "")
+                Text(selectedTitle)
                     .font(.system(size: 13)).foregroundStyle(p.text).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(p.accent)
@@ -180,7 +183,10 @@ struct ThemedMenuPicker<Value: Hashable>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .accessibilityLabel(Text(AccessibilityText.settingsPopupLabel(label, value: selectedTitle)))
     }
+
+    private var selectedTitle: String { options.first { $0.value == selection }?.title ?? "" }
 }
 
 /// − value + in one control, the value spelled out ("5 min").
@@ -188,6 +194,7 @@ struct ThemedStepper: View {
     @Binding var value: Int
     var range: ClosedRange<Int>
     var format: (Int) -> String
+    var label: String
     @Environment(\.palette) private var p
     @Environment(\.isEnabled) private var enabled
 
@@ -204,6 +211,7 @@ struct ThemedStepper: View {
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(p.surface0))
         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(p.surface1, lineWidth: 1))
         .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
         .accessibilityValue(Text(format(value)))
         .accessibilityAdjustableAction { dir in
             value = min(max(value + (dir == .increment ? 1 : -1), range.lowerBound), range.upperBound)
@@ -227,6 +235,7 @@ struct ThemedStepper: View {
 /// A surface0 text field with a 1px surface1 border and an accent ring while focused.
 struct ThemedTextField: View {
     var placeholder: String
+    var label: String
     @Binding var text: String
     var width: CGFloat? = nil
     var monospaced = false
@@ -238,6 +247,8 @@ struct ThemedTextField: View {
             .textFieldStyle(.plain)
             .font(monospaced ? .system(size: 12, design: .monospaced) : .system(size: 13))
             .foregroundStyle(p.text)
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(Text(text))
             .focused($focused)
             .padding(.horizontal, 8)
             .frame(width: width, height: 24)
@@ -256,6 +267,7 @@ struct AccentLink: View {
     var body: some View {
         Button(action: action) { Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(p.accent) }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(title))
     }
 }
 
@@ -272,5 +284,30 @@ struct AccentButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(p.accent))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+
+struct SettingsFocusRingModifier: ViewModifier {
+    @EnvironmentObject private var state: SettingsState
+    @Environment(\.palette) private var p
+    let id: SettingsFocus
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content.overlay(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(p.accent, lineWidth: 2)
+                .padding(-2)
+                .opacity(state.focus == id ? 1 : 0)
+                .allowsHitTesting(false)
+        )
+    }
+}
+
+extension View {
+    func settingsFocusRing(_ id: SettingsFocus, radius: CGFloat = 6) -> some View {
+        modifier(SettingsFocusRingModifier(id: id, radius: radius))
     }
 }

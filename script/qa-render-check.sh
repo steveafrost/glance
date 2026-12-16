@@ -130,6 +130,7 @@ run_dump() {
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 0.4
   done
+  sleep 1
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
   if [[ $ok -ne 1 ]]; then
@@ -287,6 +288,162 @@ run_dump() {
   echo "qa-render-check: $name OK: $win_w x $win_h, rows=$rows, $checked"
 }
 
+run_settings() {
+  local name=$1 tab=$2
+  local png="$OUTDIR/$name.png"
+  LOG="$OUTDIR/$name.log"
+  rm -f "$png" "$LOG"
+  pkill -x Glance 2>/dev/null || true
+  sleep 0.5
+  "$WORK/extract" clear
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-today "$TODAY" --qa-demo-data --qa-keys "cmd+comma,tab-$tab,dump-settings" > "$LOG" 2>&1 &
+  local pid=$!
+  local ok=0
+  local i
+  for i in $(seq 1 80); do
+    if "$WORK/extract" window "$png" 2>/dev/null; then ok=1; break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.4
+  done
+  sleep 1
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  if [[ $ok -ne 1 ]]; then
+    echo "--- app stdout/stderr ---" >&2
+    sed -n '1,160p' "$LOG" >&2 || true
+    fail "$name: no PNG on the QA pasteboard"
+  fi
+  [[ -s "$png" ]] || fail "$name: PNG is empty"
+  local checked
+  if ! checked=$("$WORK/check" "$png" 2>&1); then fail "$name: $checked"; fi
+  grep -q '^QA_SUMMARY ' "$LOG" || fail "$name: no QA_SUMMARY in stdout"
+  echo "--- $name ($checked) ---"
+  grep '^QA_SUMMARY ' "$LOG"
+  grep -q '^QA_A11Y surface=' "$LOG" || fail "$name: no QA_A11Y in stdout"
+  grep '^QA_A11Y ' "$LOG" > "$LOG.a11y"
+  cat "$LOG.a11y"
+  local NLOG="$LOG.norm"
+  perl -CSD -pe 's/\x{202F}/ /g; s/\x{00A0}/ /g' "$LOG" > "$NLOG"
+  local kind_val surface_val win_w win_h win_title title
+  kind_val=$(val kind)
+  surface_val=$(val surface)
+  win_w=$(val window_width)
+  win_h=$(val window_height)
+  win_title=$(val window_title)
+  [[ "$kind_val" == "settings" ]] || fail "$name: kind $kind_val != settings"
+  [[ "$surface_val" == "$name" ]] || fail "$name: surface $surface_val != $name"
+  local v
+  for v in "$win_w" "$win_h"; do
+    [[ "$v" =~ ^[0-9]+$ ]] || fail "$name: missing numeric summary"
+  done
+  if grep -Fq "QA_A11Y surface=$name role=AXWindow label=\"$win_title\"" "$NLOG"; then
+    pass_check "$name: window title exposed ($win_title)"
+  else
+    fail_check "$name: window title exposed ($win_title)"
+  fi
+  case "$name" in
+    settings-general) title=General ;;
+    settings-appearance) title=Appearance ;;
+    settings-calendars) title=Calendars ;;
+  esac
+  if grep -Fq "QA_A11Y surface=$name role=AXButton label=\"$title, selected\"" "$NLOG"; then
+    pass_check "$name: tab selector reports $title selected"
+  else
+    fail_check "$name: tab selector reports $title selected"
+  fi
+  local empty_label
+  empty_label=$(grep -E '^QA_A11Y surface='$name' role=AX(Button|CheckBox|PopUpButton|TextField|DateField|ComboBox|Slider|SearchField|RadioButton|Link|Incrementor|MenuButton|Unknown) ' "$NLOG" | grep ' label=""' | head -1 || true)
+  if [[ -z "$empty_label" ]]; then
+    pass_check "$name: no interactive control has an empty label"
+  else
+    echo "$empty_label" >&2
+    fail_check "$name: interactive control has an empty label"
+  fi
+  case "$name" in
+    settings-general)
+      if grep -Fq 'QA_A11Y surface=settings-general role=AXHeading label="Menu bar"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-general role=AXHeading label="Agenda"' "$NLOG"; then
+        pass_check "$name: tab headings exposed (Menu bar, Agenda)"
+      else
+        fail_check "$name: tab headings exposed (Menu bar, Agenda)"
+      fi
+      if grep -Fq 'QA_A11Y surface=settings-general role=AXMenuButton label="Icon, Outline"' "$NLOG"; then
+        pass_check "$name: Icon popup reports Outline"
+      else
+        fail_check "$name: Icon popup reports Outline"
+      fi
+      if grep -Eq '^QA_A11Y surface=settings-general role=AXMenuButton label="Clock, [^"]+"' "$NLOG"; then
+        pass_check "$name: Clock popup reports its current value"
+      else
+        fail_check "$name: Clock popup reports its current value"
+      fi
+      ;;
+    settings-appearance)
+      if grep -Fq 'QA_A11Y surface=settings-appearance role=AXHeading label="Theme"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-appearance role=AXHeading label="Calendar"' "$NLOG"; then
+        pass_check "$name: tab headings exposed (Theme, Calendar)"
+      else
+        fail_check "$name: tab headings exposed (Theme, Calendar)"
+      fi
+      if grep -Eq '^QA_A11Y surface=settings-appearance role=AXMenuButton label="Week starts on, [^"]+"' "$NLOG"; then
+        pass_check "$name: Week starts on popup reports its current value"
+      else
+        fail_check "$name: Week starts on popup reports its current value"
+      fi
+      ;;
+    settings-calendars)
+      if grep -Fq 'QA_A11Y surface=settings-calendars role=AXHeading label="Demo"' "$NLOG"; then
+        pass_check "$name: tab heading exposed (Demo)"
+      else
+        fail_check "$name: tab heading exposed (Demo)"
+      fi
+      ;;
+  esac
+  echo "qa-render-check: $name OK: $win_w x $win_h, $checked"
+}
+
+run_settings_focus() {
+  local name=settings-focus
+  local png="$OUTDIR/$name.png"
+  LOG="$OUTDIR/$name.log"
+  rm -f "$png" "$LOG"
+  pkill -x Glance 2>/dev/null || true
+  sleep 0.5
+  "$WORK/extract" clear
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-today "$TODAY" --qa-demo-data --qa-keys "cmd+comma,tab-general,tab,tab,tab,tab,tab,tab,tab,tab,shift+tab,dump-settings" > "$LOG" 2>&1 &
+  local pid=$!
+  local ok=0
+  local i
+  for i in $(seq 1 100); do
+    if "$WORK/extract" window "$png" 2>/dev/null; then ok=1; break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.4
+  done
+  sleep 1
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  if [[ $ok -ne 1 ]]; then
+    echo "--- app stdout/stderr ---" >&2
+    sed -n '1,160p' "$LOG" >&2 || true
+    fail "$name: no PNG on the QA pasteboard"
+  fi
+  [[ -s "$png" ]] || fail "$name: PNG is empty"
+  local checked
+  if ! checked=$("$WORK/check" "$png" 2>&1); then fail "$name: $checked"; fi
+  grep -q '^QA_FOCUS ' "$LOG" || fail "$name: no QA_FOCUS in stdout"
+  echo "--- $name ($checked) ---"
+  grep '^QA_FOCUS ' "$LOG"
+  local actual expected
+  actual=$(sed -n 's/^QA_FOCUS tab=general control=//p' "$LOG" | tr '\n' '|')
+  expected="General|Appearance|Calendars|Open at login|Show or hide calendar|Icon|Clock|Meeting lead time|Clock|"
+  if [[ "$actual" == "$expected" ]]; then
+    pass_check "$name: Tab and Shift-Tab reach settings controls in order"
+  else
+    echo "actual: $actual" >&2
+    echo "expected: $expected" >&2
+    fail_check "$name: Tab and Shift-Tab reach settings controls in order"
+  fi
+  echo "qa-render-check: $name OK: $checked"
+}
+
 run_dump quickadd-message popover dump-quickadd-message
 run_dump search popover dump-search
 run_dump upnext-join popover dump-upnext-join
@@ -294,5 +451,9 @@ run_dump upnext-now popover dump-upnext-now
 run_dump upnext-empty popover dump-upnext-empty
 run_dump editor-repeat-alert window dump-editor-repeat-alert
 run_dump editor-custom window dump-editor-custom
+run_settings settings-general general
+run_settings settings-appearance appearance
+run_settings settings-calendars calendars
+run_settings_focus
 
 echo "qa-render-check: OK ($OUTDIR)"
