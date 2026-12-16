@@ -34,6 +34,9 @@ enum WindowQADump {
         window.makeKeyAndOrderFront(nil)
         window.displayIfNeeded()
         view.layoutSubtreeIfNeeded()
+        if ProcessInfo.processInfo.arguments.contains("--qa-keys") {
+            logScrollLayout(in: window.contentView ?? view, root: view, label: label)
+        }
 
         let frame = view.bounds
         guard frame.width > 1, frame.height > 1 else {
@@ -112,6 +115,34 @@ enum WindowQADump {
         cg.clip(to: clipRect)
         cg.draw(image, in: docRect)
         cg.restoreGState()
+    }
+
+    @MainActor
+    private static func logScrollLayout(in view: NSView, root: NSView, label: String) {
+        if let scroll = view as? NSScrollView, let document = scroll.documentView {
+            let clip = scroll.contentView
+            let win = scroll.window
+            let clipRect = root.convert(clip.bounds, from: clip)
+            let docRect = root.convert(document.bounds, from: document)
+            let line = "QA_WINDOW label=" + label
+                + " window=" + String(describing: win?.frame ?? .zero)
+                + " contentLayout=" + String(describing: win?.contentLayoutRect ?? .zero)
+                + " rootFrame=" + String(describing: root.frame)
+                + " rootBounds=" + String(describing: root.bounds)
+                + " scrollFrame=" + String(describing: scroll.frame)
+                + " scrollBounds=" + String(describing: scroll.bounds)
+                + " insets=" + String(describing: scroll.contentInsets)
+                + " clipFrame=" + String(describing: clip.frame)
+                + " clipBounds=" + String(describing: clip.bounds)
+                + " clipRect=" + String(describing: clipRect)
+                + " docFrame=" + String(describing: document.frame)
+                + " docBounds=" + String(describing: document.bounds)
+                + " docRect=" + String(describing: docRect)
+                + " docFlipped=" + (document.isFlipped ? "1" : "0")
+                + " clipFlipped=" + (clip.isFlipped ? "1" : "0")
+            qaWriteSummary(line)
+        }
+        for subview in view.subviews { logScrollLayout(in: subview, root: root, label: label) }
     }
 
     private static func bitmap(size: CGSize, scale: CGFloat) -> NSBitmapImageRep? {
