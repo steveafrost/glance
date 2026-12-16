@@ -207,7 +207,29 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let outPath = ProcessInfo.processInfo.environment["GLANCE_QA_OUT"]
             return (delay: 1.0, run: { [weak self] in
                 guard let self else { return }
+                self.content.layoutSubtreeIfNeeded()
+                self.content.printQAPopoverSummary(surface: "popover")
                 self.content.publishPopoverDump(background: self.colors.background, path: outPath)
+            })
+        case "dump-quickadd-message":
+            return (delay: 1.0, run: { [weak self] in self?.qaDumpQuickAddMessage() })
+        case "dump-search":
+            return (delay: 1.0, run: { [weak self] in self?.qaDumpSearch() })
+        case "dump-upnext-join":
+            return (delay: 1.0, run: { [weak self] in self?.qaDumpUpNext(.join) })
+        case "dump-upnext-now":
+            return (delay: 1.0, run: { [weak self] in self?.qaDumpUpNext(.now) })
+        case "dump-upnext-empty":
+            return (delay: 1.0, run: { [weak self] in self?.qaDumpUpNext(.empty) })
+        case "dump-editor-repeat-alert":
+            return (delay: 0.8, run: { [weak self] in
+                self?.qaDumpEditor(repeatPreset: .weekly, alertPreset: .minutes10,
+                                   title: "Weekly planning", surface: "editor-repeat-alert")
+            })
+        case "dump-editor-custom":
+            return (delay: 0.8, run: { [weak self] in
+                self?.qaDumpEditor(repeatPreset: .custom, alertPreset: .custom,
+                                   title: "Existing custom rule", surface: "editor-custom")
             })
         case "dump-settings":
             return (delay: 1.0, run: { [weak self] in
@@ -230,14 +252,14 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     /// Render the editor once its async draft has resolved. QA only.
-    private func dumpEditorWhenReady(attempts: Int) {
+    private func dumpEditorWhenReady(attempts: Int, surface: String = "editor") {
         guard let panel = editorPanel else {
             guard attempts > 0 else {
                 log.notice("qa dump-editor: no editor panel")
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                self?.dumpEditorWhenReady(attempts: attempts - 1)
+                self?.dumpEditorWhenReady(attempts: attempts - 1, surface: surface)
             }
             return
         }
@@ -248,7 +270,113 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if let field = panel.firstResponder as? NSTextView {
             field.setSelectedRange(NSRange(location: field.string.count, length: 0))
         }
-        WindowQADump.publish(panel, label: "editor")
+        printQAEditorSummary(panel: panel, surface: surface)
+        WindowQADump.publish(panel, label: surface)
+    }
+
+    private enum QAUpNextState {
+        case join, now, empty
+
+        var surface: String {
+            switch self {
+            case .join: "upnext-join"
+            case .now: "upnext-now"
+            case .empty: "upnext-empty"
+            }
+        }
+    }
+
+    private func qaFinishPopoverDump(surface: String) {
+        if window.isVisible { positionWindow(initial: false) }
+        content.needsLayout = true
+        content.layoutSubtreeIfNeeded()
+        content.printQAPopoverSummary(surface: surface)
+        let outPath = ProcessInfo.processInfo.environment["GLANCE_QA_OUT"]
+        content.publishPopoverDump(background: colors.background, path: outPath)
+    }
+
+    private func qaDumpQuickAddMessage() {
+        content.quickAdd.field.stringValue = "Dentist at 25:00"
+        content.quickAdd.showMessage(QuickAddError.invalidTime.localizedDescription)
+        window.makeFirstResponder(content.quickAdd.field)
+        qaFinishPopoverDump(surface: "quickadd-message")
+    }
+
+    private func qaDumpSearch() {
+        let calendar = model.calendar
+        let demo = DemoData.events(in: MonthKey(year: DemoData.year, month: DemoData.month),
+                                   calendarIDs: nil, calendar: calendar).values.flatMap { $0 }
+        searchOpen = true
+        searchGeneration += 1
+        searchTask?.cancel()
+        searchTask = nil
+        searchEvents = demo
+        searchLoaded = true
+        searchNow = calendar.date(from: DateComponents(year: 2026, month: 3, day: 15, hour: 12, minute: 0)) ?? Date()
+        content.search.field.stringValue = "lunch"
+        content.quickAdd.clearMessage()
+        content.searching = true
+        content.showsSearchResults = false
+        applySearchQuery()
+        window.makeFirstResponder(content.search.field)
+        qaFinishPopoverDump(surface: "search")
+    }
+
+    private func qaDumpUpNext(_ state: QAUpNextState) {
+        let calendar = model.calendar
+        func at(_ hour: Int, _ minute: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: hour, minute: minute)) ?? Date()
+        }
+        let event: EventSnapshot?
+        let now: Date
+        switch state {
+        case .join:
+            event = EventSnapshot(eventIdentifier: "qa-upnext-join", title: "Standup",
+                                  start: at(8, 30), end: at(9, 0), calendarID: DemoData.workID,
+                                  calendarTitle: "Work", color: RGBA(hex: 0x1E66F5),
+                                  meetingURL: URL(string: "https://meet.google.com/abc-defg-hij"), isEditable: false)
+            now = at(8, 0)
+        case .now:
+            event = EventSnapshot(eventIdentifier: "qa-upnext-now", title: "Write release notes",
+                                  start: at(10, 0), end: at(12, 0), calendarID: DemoData.workID,
+                                  calendarTitle: "Work", color: RGBA(hex: 0x1E66F5), isEditable: false)
+            now = at(11, 0)
+        case .empty:
+            event = nil
+            now = at(11, 0)
+        }
+        content.upNext.set(event: event, now: now, calendar: calendar)
+        qaFinishPopoverDump(surface: state.surface)
+    }
+
+    private func qaDumpEditor(repeatPreset: RepeatPreset, alertPreset: AlertPreset, title: String, surface: String) {
+        let calendar = model.calendar
+        let start = calendar.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 10, minute: 0)) ?? Date()
+        let draft = EventDraft(eventIdentifier: repeatPreset == .custom ? "qa-custom" : nil,
+                               isRecurring: repeatPreset == .custom, title: title, isAllDay: false,
+                               start: start, end: start.addingTimeInterval(3600),
+                               calendarID: DemoData.workID,
+                               repeatPreset: repeatPreset, alertPreset: alertPreset)
+        presentEditor(draft, editable: true, anchor: content.grid, rect: content.grid.bounds)
+        dumpEditorWhenReady(attempts: 20, surface: surface)
+    }
+
+    private func printQAEditorSummary(panel: NSWindow, surface: String) {
+        let frame = panel.frame
+        let view = panel.contentView?.superview ?? panel.contentView
+        let editorHeight = Int((view?.bounds.height ?? frame.height).rounded())
+        qaWriteSummary("QA_SUMMARY surface=\(surface)")
+        qaWriteSummary("QA_SUMMARY kind=editor")
+        qaWriteSummary("QA_SUMMARY window_width=\(Int(frame.width.rounded()))")
+        qaWriteSummary("QA_SUMMARY window_height=\(Int(frame.height.rounded()))")
+        qaWriteSummary("QA_SUMMARY editor_height=\(editorHeight)")
+        qaWriteSummary("QA_SUMMARY window_padding_height=0")
+        qaWriteSummary("QA_SUMMARY arrow_height=0")
+        if let vc = editorController {
+            for row in vc.qaSummaryRows() {
+                qaWriteSummary("QA_SUMMARY row=\(row)")
+            }
+        }
     }
 
     /// Scroll events for a QA swipe: began, 12 changed, ended, then 20 momentum events.
