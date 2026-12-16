@@ -130,6 +130,7 @@ run_dump() {
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 0.4
   done
+  sleep 1
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
   if [[ $ok -ne 1 ]]; then
@@ -304,6 +305,7 @@ run_settings() {
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 0.4
   done
+  sleep 1
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
   if [[ $ok -ne 1 ]]; then
@@ -415,6 +417,7 @@ run_settings_focus() {
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 0.4
   done
+  sleep 1
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
   if [[ $ok -ne 1 ]]; then
