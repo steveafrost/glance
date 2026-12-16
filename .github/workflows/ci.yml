@@ -16,7 +16,7 @@ jobs:
       - name: Offline check
         run: ./script/check-offline.sh build/Glance.app
       - name: Popover render check
-        run: ./script/qa-render-check.sh
+        run: bash script/qa-render-check.sh
       - name: Print settings accessibility
         run: |
           mkdir -p /tmp/settings-a11y
