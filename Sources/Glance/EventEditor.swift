@@ -367,12 +367,6 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
             saveClicked()
             return true
         }
-        let command = NSStringFromSelector(commandSelector)
-        let deleteCommands = ["deleteBackward:", "deleteForward:", "deleteWordBackward:", "deleteWordForward:", "deleteToBeginningOfLine:", "deleteToEndOfLine:", "deleteToBeginningOfParagraph:", "deleteToEndOfParagraph:"]
-        if editable, NSApp.currentEvent?.modifierFlags.contains(.command) == true, deleteCommands.contains(command) {
-            deleteClicked()
-            return true
-        }
         return false
     }
 
