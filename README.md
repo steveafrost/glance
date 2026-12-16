@@ -147,7 +147,7 @@ Settings tabs), prints `QA_SUMMARY` geometry and `QA_A11Y` accessibility lines
 from the running app, fails if a PNG is missing, empty or blank or if a printed
 window height disagrees with the sum of its printed parts, and fails if a
 Settings control has no label, the selected tab is missing, a popup has no
-value, or a window title or tab heading is absent.
+value, or a window title or tab heading is absent. With `--qa-demo-data`, the demo calendar uses a QA-only in-memory writable store; normal runs keep using EventKit unchanged. The QA run can then exercise editor Save, edit and delete with app-local key events, and it prints the stored records as `QA_KEY` lines.
 
 `build-app.sh` signs with the first "Apple Development" identity in the
 keychain (override with `GLANCE_SIGN_IDENTITY`, or `-` for ad-hoc). A stable
