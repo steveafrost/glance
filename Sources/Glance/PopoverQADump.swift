@@ -103,11 +103,13 @@ func qaWriteSummary(_ line: String) {
 /// QA only: walk the live AppKit accessibility tree of a window and print one line per element.
 @MainActor
 func qaPrintAccessibilityTree(root: Any, surface: String) {
+    NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
     qaWriteSummary("QA_A11Y surface=\(surface)")
     if let window = root as? NSWindow {
         window.displayIfNeeded()
         window.contentView?.layoutSubtreeIfNeeded()
     }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.05))
     var seen = Set<ObjectIdentifier>()
     func walk(_ object: Any, depth: Int) {
         guard depth <= 24 else { return }
@@ -124,17 +126,6 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
         let isElement = ax?.isAccessibilityElement() ?? false
         if isElement || role == "AXWindow" {
             qaWriteSummary("QA_A11Y surface=\(surface) role=\(role) label=\"\(qaA11YEscaped(label))\" value=\"\(qaA11YEscaped(value))\" help=\"\(qaA11YEscaped(help))\" enabled=\(enabled ? "true" : "false")")
-        }
-        if let view = obj as? NSView {
-            let cls = String(describing: type(of: obj))
-            if cls.contains("Hosting") || cls.contains("SwiftUI") {
-                let kids = ax?.accessibilityChildren() ?? []
-                qaWriteSummary("QA_TREE class=" + cls + " role=" + role + " axChildren=" + String(kids.count) + " subviews=" + String(view.subviews.count))
-                for k in kids {
-                    let krole = (k as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
-                    qaWriteSummary("QA_TREE child class=" + String(describing: type(of: k)) + " role=" + krole)
-                }
-            }
         }
         if let table = obj as? NSTableView {
             table.layoutSubtreeIfNeeded()
