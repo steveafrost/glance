@@ -578,7 +578,7 @@ run_settings_keyboard() {
   key_check week-numbers-initial 'show_week_numbers=0' 'keyboard: Appearance switch starts off'
   key_check week-numbers-space 'show_week_numbers=1' 'keyboard: Space turns the Appearance switch on'
   key_check week-numbers-restored 'show_week_numbers=0' 'keyboard: Space restores the Appearance switch off'
-  key_check personal-initial '|ax_role=AXCheckBox|ax_label=Personal|ax_focused=1|' 'keyboard: Calendars switch is a focused AXCheckBox'
+  key_check personal-initial '|ax_role=AXCheckBox|ax_label=Personal, Demo|ax_focused=1|' 'keyboard: Calendars switch is a focused AXCheckBox'
   key_check personal-initial 'calendars=all' 'keyboard: Calendars switch starts on'
   key_check personal-off 'calendars=1' 'keyboard: Space turns the Calendars switch off'
   key_check personal-restored 'calendars=all' 'keyboard: Space restores the Calendars switch on'
