@@ -184,7 +184,8 @@ actor EventRepository {
             color: e.calendar.map { NSColorBridge.rgba($0.cgColor) } ?? RGBA(hex: 0x888888),
             location: e.location, url: e.url, notes: e.hasNotes ? e.notes : nil,
             meetingURL: link?.url, isRecurring: e.hasRecurrenceRules || e.isDetached,
-            isEditable: e.calendar?.allowsContentModifications ?? false)
+            isEditable: e.calendar?.allowsContentModifications ?? false,
+            isDeclined: Self.isDeclined(e))
     }
 
     private static func info(_ c: EKCalendar) -> CalendarInfo {

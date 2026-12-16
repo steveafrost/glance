@@ -288,6 +288,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         agenda.onJoin = { [weak self] e in self?.join(e) }
         agenda.onDelete = { [weak self] e in self?.confirmDelete(e) }
         agenda.onOpenInCalendar = { [weak self] e in self?.openInCalendar(e) }
+        content.upNext.onJoin = { [weak self] e in self?.join(e) }
         content.accessView.button.target = self
         content.accessView.button.action = #selector(fixAccess)
         let quickAdd = content.quickAdd
@@ -373,16 +374,22 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         clockTimer = timer
     }
 
-    /// Meeting indicator: recompute now, then sleep until the next change.
+    /// Meeting indicator and Up next row: recompute now, then sleep until the next change.
     private func updateMeetingState() {
         let now = Date()
         let events = model.events(on: today) + model.events(on: today.adding(days: 1))
         let state = MeetingSchedule.state(events: events, now: now, lead: TimeInterval(prefs.meetingLeadMinutes * 60))
         meeting = state
         content.agenda.activeMeetingID = state.activeEventID
+        let upcomingEvents = (0...7).flatMap { offset in model.events(on: today.adding(days: offset)) }
+        let upcoming = UpNext.pick(events: upcomingEvents, now: now)
+        content.upNext.set(event: upcoming, now: now, calendar: model.calendar)
         meetingTimer?.invalidate()
         meetingTimer = nil
-        guard let next = state.nextChange else { return }
+        var changes: [Date] = []
+        if let next = state.nextChange { changes.append(next) }
+        if let upcoming { changes.append(upcoming.start > now ? upcoming.start : upcoming.end) }
+        guard let next = changes.filter({ $0 > now }).min() else { return }
         let timer = Timer(fire: next.addingTimeInterval(0.5), interval: 0, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateMeetingState() }
         }
