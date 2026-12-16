@@ -772,6 +772,7 @@ private struct CalendarSettings: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(group.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.overlay0)
+                            .accessibilityAddTraits(.isHeader)
                         Spacer()
                         AccentLink(title: allShown ? "Hide all" : "Show all") { state.setAll(ids, on: !allShown) }
                             .settingsFocusRing(.showAll(group.title), radius: 4)
