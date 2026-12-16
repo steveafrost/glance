@@ -210,31 +210,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         applyAccessibilityFocus(state.focus)
         var role = "none"
         var label = ""
-        var value = ""
         var focused = false
         if let focus = state.focus, let element = accessibilityElement(for: focus) {
             role = (element.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
             label = element.accessibilityLabel?() ?? ""
-            if let v = element.accessibilityValue?() {
-                if let s = v as? String { value = s }
-                else if let n = v as? NSNumber { value = n.stringValue }
-                else { value = String(describing: v) }
-            }
             focused = element.isAccessibilityFocused?() ?? false
-        }
-        var appRole = "none"
-        var appLabel = ""
-        let application = NSApp as AnyObject
-        if let appElement = application.accessibilityFocusedUIElement?() as AnyObject? {
-            appRole = (appElement.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
-            appLabel = appElement.accessibilityLabel?() ?? ""
         }
         let responder = window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
         let title = window?.title ?? "nil"
-        return "QA_KEY stage="" + stage + "" focus="" + state.currentFocusName + "" title="" + title
-            + "" responder="" + responder + "" ax_role="" + role + "" ax_label="" + label
-            + "" ax_value="" + value + "" ax_focused=" + (focused ? "1" : "0")
-            + " app_role="" + appRole + "" app_label="" + appLabel + "" " + state.keyboardPreferences
+        return "QA_KEY|stage=" + stage
+            + "|focus=" + state.currentFocusName
+            + "|title=" + title
+            + "|responder=" + responder
+            + "|ax_role=" + role
+            + "|ax_label=" + label
+            + "|ax_focused=" + (focused ? "1" : "0")
+            + "|" + state.keyboardPreferences
     }
 
     private func labelStandardButtons() {
