@@ -75,6 +75,11 @@ changes, including if an updater is added back.
   12-hour times, ranges (9:30-10:00 or 9:30 to 10:00), durations (for 30
   minutes or 1h) and all day. No day uses the selected day, no end lasts one
   hour, and no time makes an all-day event.
+- **Up next**: a fixed one-line row under the quick add field shows the next
+  timed event that has not ended yet within 7 days, with its start time or
+  "Now" when it is running, and a Join button when it has a meeting link.
+  All-day and declined events are skipped; with nothing coming up it says
+  "Nothing coming up".
 - **Calendars**: choose which appear, grouped by account.
 - **Week numbers**, highlighted weekdays and first day of week.
 - **Global hotkey** (Carbon, recorded in Settings) and **Open at login**.
