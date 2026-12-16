@@ -336,7 +336,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private func qaPostPopoverReturnAfter(_ delay: TimeInterval) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             guard let self else { return }
             let target: NSWindow = NSApp.modalWindow ?? NSApp.keyWindow ?? self.window
             guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
@@ -346,6 +346,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                                isARepeat: false, keyCode: 36) else { return }
             NSApp.postEvent(event, atStart: false)
         }
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     private func qaTypePopoverText(_ text: String) async {
