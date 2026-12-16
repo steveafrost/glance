@@ -64,7 +64,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         labelStandardButtons()
         window.delegate = self
         focusMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, let window = self.window, window.isVisible, NSApp.keyWindow === window,
+            guard let self, let window = self.window, window.isVisible, event.windowNumber == window.windowNumber,
                   event.keyCode == 48, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
             window.makeFirstResponder(nil)
             self.state.moveFocus(backwards: event.modifierFlags.contains(.shift))
