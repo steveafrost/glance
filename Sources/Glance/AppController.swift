@@ -197,9 +197,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                                           charactersIgnoringModifiers: flags.contains(.shift) ? chars.uppercased() : chars,
                                                           isARepeat: false, keyCode: code) else { return }
                 log.notice("qa key \(String(token), privacy: .public)")
-                if key == "tab", let settings = self.settings, settings.window?.isVisible == true {
-                    settings.moveFocusForQA(backwards: flags.contains(.shift))
-                } else if key == "tab" {
+                let settingsKeys = ["tab", "space", "return", "up", "down", "left", "right"]
+                if key == "tab" || (self.settings?.window?.isVisible == true && settingsKeys.contains(key)) {
                     NSApp.postEvent(e, atStart: false)
                 } else {
                     target.sendEvent(e)
@@ -251,6 +250,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 self?.qaDumpEditor(repeatPreset: .custom, alertPreset: .custom,
                                    title: "Existing custom rule", surface: "editor-custom")
             })
+        case "settings-keyboard-test":
+            return (delay: 0.5, run: { [weak self] in self?.runSettingsKeyboardQA() })
         case "dump-settings":
             return (delay: 1.0, run: { [weak self] in
                 guard let self, let window = self.settings?.window else {
@@ -280,6 +281,75 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         default:
             return nil
         }
+    }
+
+    /// QA only: drive the Settings window with app-local key events and report
+    /// the real accessibility focus and preferences after each step.
+    private func qaPostSettingsKey(_ keyCode: UInt16, shift: Bool = false) {
+        guard let window = settings?.window else { return }
+        var flags: NSEvent.ModifierFlags = []
+        if shift { flags.insert(.shift) }
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+                                           timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: window.windowNumber, context: nil,
+                                           characters: " ", charactersIgnoringModifiers: " ",
+                                           isARepeat: false, keyCode: keyCode) else { return }
+        NSApp.postEvent(event, atStart: false)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.09))
+    }
+
+    private func runSettingsKeyboardQA() {
+        guard let settings, let window = settings.window, window.isVisible else {
+            qaWriteSummary("QA_KEY stage="error" error="no settings window"")
+            return
+        }
+        func log(_ stage: String) { qaWriteSummary(settings.qaKeyboardSnapshot(stage: stage)) }
+        func focus(_ target: String, limit: Int = 80) {
+            for _ in 0..<limit {
+                if settings.qaFocusName() == target { return }
+                qaPostSettingsKey(48)
+            }
+        }
+        func repeatKey(_ code: UInt16, count: Int) {
+            for _ in 0..<count { qaPostSettingsKey(code) }
+        }
+        log("initial")
+        qaPostSettingsKey(48); log("tab-general")
+        qaPostSettingsKey(48); log("tab-appearance")
+        qaPostSettingsKey(48); log("tab-calendars")
+        qaPostSettingsKey(48, shift: true); log("shift-tab-appearance")
+        qaPostSettingsKey(49); log("activate-appearance")
+        qaPostSettingsKey(48); qaPostSettingsKey(49); log("activate-general")
+        focus("Calendars"); qaPostSettingsKey(49); log("activate-calendars")
+        qaPostSettingsKey(48); qaPostSettingsKey(49); log("activate-general-again")
+        focus("Meeting lead time"); log("lead-initial")
+        qaPostSettingsKey(126); log("lead-up")
+        qaPostSettingsKey(125); log("lead-down")
+        repeatKey(126, count: 40); log("lead-max")
+        qaPostSettingsKey(126); log("lead-max-still")
+        repeatKey(125, count: 40); log("lead-min")
+        qaPostSettingsKey(125); log("lead-min-still")
+        repeatKey(126, count: 5); log("lead-restored")
+        focus("Open at the top right of the screen"); log("top-right-initial")
+        qaPostSettingsKey(49); log("top-right-space")
+        qaPostSettingsKey(49); log("top-right-restored")
+        focus("Agenda length"); log("agenda-initial")
+        qaPostSettingsKey(126); log("agenda-up")
+        qaPostSettingsKey(125); log("agenda-down")
+        repeatKey(125, count: 20); log("agenda-min")
+        qaPostSettingsKey(125); log("agenda-min-still")
+        repeatKey(126, count: 40); log("agenda-max")
+        qaPostSettingsKey(126); log("agenda-max-still")
+        repeatKey(125, count: 30); log("agenda-restored")
+        focus("Appearance"); qaPostSettingsKey(49); log("appearance-tab-selected")
+        focus("Show week numbers"); log("week-numbers-initial")
+        qaPostSettingsKey(49); log("week-numbers-space")
+        qaPostSettingsKey(49); log("week-numbers-restored")
+        focus("Calendars"); qaPostSettingsKey(49); log("calendars-tab-selected")
+        focus("Personal"); log("personal-initial")
+        qaPostSettingsKey(49); log("personal-off")
+        qaPostSettingsKey(49); log("personal-restored")
+        log("final")
     }
 
     /// Render the editor once its async draft has resolved. QA only.
