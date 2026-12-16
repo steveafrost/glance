@@ -79,10 +79,10 @@ final class UpNextView: NSView {
             joinButton.isHidden = event.meetingURL == nil
             if let url = event.meetingURL, let provider = MeetingLinkParser.classify(url)?.provider {
                 joinButton.toolTip = "Join " + provider.displayName + " meeting"
-                joinButton.setAccessibilityLabel(AccessibilityText.joinButton(providerName: provider.displayName, title: event.title))
+                setButtonAccessibilityLabel(joinButton, AccessibilityText.joinButton(providerName: provider.displayName, title: event.title))
             } else {
                 joinButton.toolTip = "Join meeting"
-                joinButton.setAccessibilityLabel(AccessibilityText.joinButton(providerName: nil, title: event.title))
+                setButtonAccessibilityLabel(joinButton, AccessibilityText.joinButton(providerName: nil, title: event.title))
             }
         } else {
             timeLabel.stringValue = ""
@@ -92,7 +92,7 @@ final class UpNextView: NSView {
             titleLabel.isHidden = true
             messageLabel.isHidden = false
             joinButton.isHidden = true
-            joinButton.setAccessibilityLabel("Join meeting")
+            setButtonAccessibilityLabel(joinButton, "Join meeting")
         }
         setAccessibilityLabel(AccessibilityText.upNext(event: event, now: now, calendar: calendar, locale: .autoupdatingCurrent))
         needsLayout = true

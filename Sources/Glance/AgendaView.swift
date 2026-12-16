@@ -396,10 +396,10 @@ final class EventCell: NSTableCellView {
         join.ringColor = colors.controlAccent
         if let url = e.meetingURL, let p = MeetingLinkParser.classify(url)?.provider {
             join.toolTip = "Join \(p.displayName) meeting"
-            join.setAccessibilityLabel(AccessibilityText.joinButton(providerName: p.displayName, title: e.title))
+            setButtonAccessibilityLabel(join, AccessibilityText.joinButton(providerName: p.displayName, title: e.title))
         } else if e.meetingURL != nil {
             join.toolTip = "Join meeting"
-            join.setAccessibilityLabel(AccessibilityText.joinButton(providerName: nil, title: e.title))
+            setButtonAccessibilityLabel(join, AccessibilityText.joinButton(providerName: nil, title: e.title))
         }
         join.contentTintColor = isActiveMeeting ? colors.meeting : colors.secondaryText
         setAccessibilityLabel(AccessibilityText.agendaRow(event: e, day: day, calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent))

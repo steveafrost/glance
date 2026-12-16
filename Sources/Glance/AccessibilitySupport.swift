@@ -41,6 +41,19 @@ final class FocusRingButton: NSButton {
     }
 }
 
+/// Set a control's spoken label on both the control and its cell.
+@MainActor
+func setControlAccessibilityLabel(_ control: NSControl, _ label: String) {
+    control.setAccessibilityLabel(label)
+    control.cell?.setAccessibilityLabel(label)
+}
+
+/// Set a button's spoken label on both the button and its cell.
+@MainActor
+func setButtonAccessibilityLabel(_ button: NSButton, _ label: String) {
+    setControlAccessibilityLabel(button, label)
+}
+
 /// A rounded outline view used as a focus ring over the agenda list.
 @MainActor
 final class FocusRingView: NSView {
