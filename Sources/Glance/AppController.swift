@@ -300,7 +300,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func runSettingsKeyboardQA() {
         guard let settings, let window = settings.window, window.isVisible else {
-            qaWriteSummary("QA_KEY stage="error" error="no settings window"")
+            qaWriteSummary("QA_KEY|stage=error|error=no settings window")
             return
         }
         func log(_ stage: String) { qaWriteSummary(settings.qaKeyboardSnapshot(stage: stage)) }
