@@ -400,11 +400,13 @@ run_settings() {
     settings-appearance) title=Appearance ;;
     settings-calendars) title=Calendars ;;
   esac
+  if [[ "$name" == settings-general ]]; then
     if grep -Fq 'QA_A11Y surface=settings-general role=AXIncrementor label="Meeting lead time"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-general role=AXIncrementor label="Agenda length"' "$NLOG"; then
       pass_check "$name: General steppers are AXIncrementor"
     else
       fail_check "$name: General steppers are AXIncrementor"
     fi
+  fi
   if grep -Fq "QA_A11Y surface=$name role=AXButton label=\"$title, selected\"" "$NLOG"; then
     pass_check "$name: tab selector reports $title selected"
   else
