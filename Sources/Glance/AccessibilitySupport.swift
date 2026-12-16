@@ -65,7 +65,7 @@ final class DayAccessibilityElement: NSAccessibilityElement {
     var onPress: (() -> Void)?
 
     override func accessibilityPerformPress() -> Bool {
-        MainActor.assumeIsolated { onPress?() }
+        onPress?()
         return true
     }
 }
