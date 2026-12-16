@@ -26,6 +26,8 @@ final class CalendarModel {
     /// QA only: serve invented events instead of EventKit (`--qa-demo-data`), so
     /// screenshots work on a machine with no calendar account.
     var qaDemoData = false
+    /// QA only: writable in-memory demo events used when qaDemoData is true.
+    var qaStore: QADemoStore?
 
     var calendar: Calendar {
         var c = Calendar(identifier: .gregorian)
@@ -46,6 +48,7 @@ final class CalendarModel {
         if args.contains("--qa-demo-data") {
             // QA: invented calendars and events, no EventKit and no permission.
             qaDemoData = true
+            qaStore = QADemoStore(calendar: calendar)
             calendars = args.contains("--qa-two-accounts") ? DemoData.twoAccountCalendars : DemoData.calendars
             access = .granted
             onChange?()
@@ -137,9 +140,12 @@ final class CalendarModel {
                     effective = Set(calendars.filter { onlyTitles.contains($0.title) }.map(\.id))
                     if effective?.isEmpty == true { effective = [] }
                 }
-                let events = demo
-                    ? DemoData.events(in: month, calendarIDs: effective, calendar: cal)
-                    : await repo.events(in: month, calendarIDs: effective, calendar: cal)
+                let events: [DayKey: [EventSnapshot]]
+                if demo {
+                    events = self.qaStore?.events(in: month, calendarIDs: effective, calendar: cal) ?? [:]
+                } else {
+                    events = await repo.events(in: month, calendarIDs: effective, calendar: cal)
+                }
                 self.cache.store(events, for: month, generation: generation)
             }
             self.onChange?()

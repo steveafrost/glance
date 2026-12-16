@@ -794,7 +794,7 @@ run_popover_keyboard() {
   cat "$LOG.key"
   grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: popover keyboard test did not finish"
   local initial_events
-  initial_events=$(key_line initial | sed -n 's/.*|agenda_events=\([0-9]*\)|editor=.*/\1/p')
+  initial_events=$(key_line initial | sed -n 's/.*|agenda_events=\([0-9]*\)|.*/\1/p')
   key_check initial 'focus=grid|' 'popover keyboard: starts with focus on the grid'
   key_check initial '|visible=1|' 'popover keyboard: popover is visible'
   key_check initial '|focus_label=Join Google Meet meeting for Standup|' 'popover keyboard: Up next Join names Standup'
@@ -837,6 +837,63 @@ run_popover_keyboard() {
   echo "qa-render-check: $name OK: $LOG.key"
 }
 
+run_popover_save_case() {
+  local token=$1
+  local name="popover-save-$token"
+  LOG="$OUTDIR/$name.log"
+  rm -f "$LOG"
+  pkill -x Glance 2>/dev/null || true
+  sleep 0.5
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day 2026-03-09 --qa-today 2026-03-09 --qa-now 2026-03-09T08:00 --qa-demo-data --qa-preferences com.steveafrost.Glance.qa.popoversave --qa-keys "popover-save-$token" > "$LOG" 2>&1 &
+  local pid=$!
+  local i
+  for i in $(seq 1 300); do
+    if grep -q '^QA_KEY|stage=final|' "$LOG"; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  sleep 0.5
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  grep '^QA_KEY|' "$LOG" > "$LOG.key" || true
+  cat "$LOG.key"
+  grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: save test did not finish"
+}
+
+run_popover_save() {
+  local name=popover-save
+  run_popover_save_case create
+  key_check editor-opened '|editor=1|' 'editor save: Return opens the editor from quick add'
+  key_check editor-opened '|title=Standup|start=2026-03-09 09:00|end=2026-03-09 10:00|repeat=Every Day|alert=None|calendar=Work|' 'editor save: quick add fills Standup every day 9:00 with alert None'
+  key_check create-saved '|editor=0|' 'editor save: Return saves and closes the editor'
+  key_check create-saved '|visible=1|search=0|' 'editor save: popover stays open after Save'
+  key_check create-saved '|agenda_events=7|agenda_titles=Standup,Standup,Write release notes,Coffee with Sam,Roadmap workshop,1:1 with Dana,Retro|' 'editor save: new event appears in the agenda at 9:00'
+  key_check create-saved '|grid_selected=4|' 'editor save: new event count appears in the month grid'
+  key_check create-store '|count=17|' 'editor save: store gains one record'
+  key_check create-store 'id=demo-qa-1|title=Standup|start=2026-03-09 09:00|end=2026-03-09 10:00|repeat=daily|alert=none|calendar=Work' 'editor save: stored record has id, title, dates, repeat, alert and calendar'
+  run_popover_save_case edit
+  key_check search-typed '|matches=1|selected=0|selected_title=Dentist|' 'editor save edit: search finds Dentist'
+  key_check editor-opened '|title=Dentist|start=2026-03-06 15:00|end=2026-03-06 15:45|repeat=Never|alert=None|calendar=Personal|' 'editor save edit: editor opens the demo Dentist event'
+  key_check title-typed '|title=Dentist edited|' 'editor save edit: typing replaces the title'
+  key_check edit-saved '|editor=0|' 'editor save edit: Save closes the editor'
+  key_check edit-saved '|agenda_events=6|agenda_titles=Dentist edited,Standup,Write release notes,Coffee with Sam,Roadmap workshop,1:1 with Dana|' 'editor save edit: agenda shows Dentist edited'
+  key_check edit-saved '|grid_selected=1|' 'editor save edit: month grid keeps one event on 6 March'
+  key_check edit-store '|count=16|' 'editor save edit: store keeps the original record count'
+  key_check edit-store 'id=demo-3|title=Dentist edited|start=2026-03-06 15:00|end=2026-03-06 15:45|repeat=never|alert=none|calendar=Personal' 'editor save edit: stored record has the edited title and original dates'
+  run_popover_save_case delete
+  key_check editor-opened '|title=Dentist|start=2026-03-06 15:00|end=2026-03-06 15:45|' 'editor save delete: editor opens Dentist from clean demo state'
+  key_check delete-done '|editor=0|' 'editor save delete: confirmation closes the editor'
+  key_check delete-done '|agenda_events=5|agenda_titles=Standup,Write release notes,Coffee with Sam,Roadmap workshop,1:1 with Dana|' 'editor save delete: agenda no longer shows Dentist'
+  key_check delete-done '|grid_selected=0|' 'editor save delete: month grid count for 6 March is zero'
+  key_check delete-store '|count=15|' 'editor save delete: store drops one record'
+  if grep -F 'id=demo-3|' "$LOG.key" >/dev/null; then
+    fail_check 'editor save delete: deleted record is gone from the store'
+  else
+    pass_check 'editor save delete: deleted record is gone from the store'
+  fi
+  echo "qa-render-check: $name OK: $OUTDIR/$name-*.log.key"
+}
+
 run_dump quickadd-message popover dump-quickadd-message
 run_dump search popover dump-search
 run_dump upnext-join popover dump-upnext-join
@@ -850,6 +907,7 @@ run_settings settings-calendars calendars
 run_settings_focus
 run_settings_keyboard
 run_settings_calendar_keyboard
+run_popover_save
 run_popover_keyboard
 
 echo "qa-render-check: OK ($OUTDIR)"

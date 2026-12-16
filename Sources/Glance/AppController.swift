@@ -261,6 +261,12 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 self?.qaDumpEditor(repeatPreset: .custom, alertPreset: .custom,
                                    title: "Existing custom rule", surface: "editor-custom")
             })
+        case "popover-save-create":
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverSaveCreateQA() } })
+        case "popover-save-edit":
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverSaveEditQA() } })
+        case "popover-save-delete":
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverSaveDeleteQA() } })
         case "popover-keyboard-test":
             return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverKeyboardQA() } })
         case "settings-keyboard-test":
@@ -333,6 +339,40 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         try? await Task.sleep(nanoseconds: 60_000_000)
     }
 
+    private func qaPostPopoverReturnAfter(_ delay: TimeInterval) {
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let target: NSWindow = NSApp.modalWindow ?? NSApp.windows.first(where: { $0.isVisible && $0 !== self.window && $0 !== self.editorPanel }) ?? NSApp.keyWindow ?? self.window
+                target.makeKey()
+                let wins = NSApp.windows.map { "\(type(of: $0)):\($0.windowNumber):\($0.isVisible ? 1 : 0)" }.joined(separator: ",")
+                qaWriteSummary("QA_KEY|stage=alert|target=\(target.windowNumber)|modal=\(NSApp.modalWindow?.windowNumber ?? -1)|key=\(NSApp.keyWindow?.windowNumber ?? -1)|windows=\(wins)")
+                guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                   timestamp: ProcessInfo.processInfo.systemUptime,
+                                                   windowNumber: target.windowNumber, context: nil,
+                                                   characters: "\r", charactersIgnoringModifiers: "\r",
+                                                   isARepeat: false, keyCode: 36) else { return }
+                func defaultButton(in view: NSView?) -> NSButton? {
+                    guard let view else { return nil }
+                    if let button = view as? NSButton, button.keyEquivalent == "\r" || button.title == "Delete" { return button }
+                    for sub in view.subviews {
+                        if let button = defaultButton(in: sub) { return button }
+                    }
+                    return nil
+                }
+                if let button = defaultButton(in: target.contentView) {
+                    if !button.performKeyEquivalent(with: event) {
+                        button.performClick(nil)
+                    }
+                } else if !target.performKeyEquivalent(with: event) {
+                    NSApp.postEvent(event, atStart: false)
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .modalPanel)
+    }
+
     private func qaTypePopoverText(_ text: String) async {
         for ch in text {
             if ch == " " {
@@ -343,7 +383,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
     }
 
-    private func qaWaitPopover(_ condition: () -> Bool, attempts: Int = 80) async {
+    private func qaWaitPopover(_ condition: () -> Bool, attempts: Int = 100) async {
         for _ in 0..<attempts {
             if condition() { break }
             try? await Task.sleep(nanoseconds: 50_000_000)
@@ -362,6 +402,14 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if let join = content.upNext.focusTarget, isFocus(responder, on: join) { return "join" }
         if isFocus(responder, on: content.agenda.focusTarget) { return "agenda" }
         return "other"
+    }
+
+    private func qaAgendaTitles() -> String {
+        var titles: [String] = []
+        for row in content.agenda.rows {
+            if case .event(let e, _) = row { titles.append(e.title) }
+        }
+        return titles.joined(separator: ",")
     }
 
     private func qaKeyLine(_ stage: String) -> String {
@@ -387,11 +435,80 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             "quickadd_visible=\(content.quickAdd.isHidden ? 0 : 1)",
             "quickadd_message=\(content.quickAdd.messageLabel.isHidden ? "" : content.quickAdd.messageLabel.stringValue)",
             "agenda_events=\(agendaEvents)",
+            "agenda_titles=\(qaAgendaTitles())",
+            "grid_selected=\(content.grid.model.eventCounts[self.selected] ?? 0)",
             "editor=\(editorShown ? 1 : 0)",
             "focus_label=\(joinLabel)",
             editorState,
         ]
         return parts.joined(separator: "|")
+    }
+
+    private func qaLogStore(_ stage: String) {
+        let lines = model.qaStore?.qaRecordLines() ?? []
+        qaWriteSummary("QA_KEY|stage=\(stage)|count=\(lines.count)|records=\(lines.joined(separator: ";"))")
+    }
+
+    private func runPopoverSaveCreateQA() async {
+        guard window.isVisible else { qaWriteSummary("QA_KEY|stage=error|error=no popover"); return }
+        func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
+        let beforeGrid = content.grid.model.eventCounts[selected] ?? 0
+        log("initial")
+        await qaPostPopoverKey(48, characters: "\t")
+        await qaPostPopoverKey(48, characters: "\t")
+        await qaPostPopoverKey(48, characters: "\t")
+        log("quickadd-focus")
+        await qaTypePopoverText("Standup every day 9:00"); log("quickadd-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
+        log("editor-opened")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { !self.editorShown && (self.content.grid.model.eventCounts[self.selected] ?? 0) == beforeGrid + 1 }
+        log("create-saved")
+        qaLogStore("create-store")
+        log("final")
+    }
+
+    private func runPopoverSaveEditQA() async {
+        guard window.isVisible else { qaWriteSummary("QA_KEY|stage=error|error=no popover"); return }
+        func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
+        log("initial")
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
+        await qaTypePopoverText("Dentist")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        log("search-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
+        log("editor-opened")
+        await qaPostPopoverKey(0, characters: "a", modifiers: [.command])
+        await qaTypePopoverText("Dentist edited"); log("title-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { !self.editorShown && self.qaAgendaTitles().contains("Dentist edited") }
+        log("edit-saved")
+        qaLogStore("edit-store")
+        log("final")
+    }
+
+    private func runPopoverSaveDeleteQA() async {
+        guard window.isVisible else { qaWriteSummary("QA_KEY|stage=error|error=no popover"); return }
+        func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
+        log("initial")
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
+        await qaTypePopoverText("Dentist")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
+        log("editor-opened")
+        qaPostPopoverReturnAfter(0.8)
+        log("delete-before")
+        await qaPostPopoverKey(48, characters: "\t")
+        await qaPostPopoverKey(51, characters: "\u{8}", modifiers: [.command])
+        await qaWaitPopover { !self.editorShown }
+        log("delete-done")
+        qaLogStore("delete-store")
+        log("final")
     }
 
     private func runPopoverKeyboardQA() async {
@@ -1068,7 +1185,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         Task {
             let defaultID: String?
             if model.qaDemoData {
-                defaultID = nil
+                defaultID = model.qaStore?.defaultCalendarID()
             } else {
                 defaultID = await model.repository.defaultCalendarID()
             }
@@ -1322,12 +1439,13 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let calendar = model.calendar
         let ids = prefs.selectedCalendarIDs
         let repo = model.repository
+        let store = model.qaStore
         let demo = model.qaDemoData
         searchTask = Task { [weak self] in
             let events: [EventSnapshot]
-            if demo {
-                let month = MonthKey(year: DemoData.year, month: DemoData.month)
-                events = DemoData.events(in: month, calendarIDs: ids, calendar: calendar).values.flatMap { $0 }
+            if demo, let store {
+                events = store.events(from: range.lowerBound, to: range.upperBound,
+                                      calendarIDs: ids, calendar: calendar)
             } else {
                 events = await repo.events(from: range.lowerBound, to: range.upperBound,
                                            calendarIDs: ids, calendar: calendar)
@@ -1412,7 +1530,12 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         Task {
             // Demo events are not in EventKit, so there is no store to ask for a
             // draft; build one from the snapshot instead.
-            let draft = model.qaDemoData ? Self.demoDraft(for: e) : await model.repository.draft(for: e)
+            let draft: EventDraft?
+            if model.qaDemoData {
+                draft = model.qaStore?.draft(for: e) ?? Self.demoDraft(for: e)
+            } else {
+                draft = await model.repository.draft(for: e)
+            }
             guard let draft else {
                 showAlert("Event not found", "This event no longer exists. It may have been deleted on another device.")
                 model.reloadNow()
@@ -1452,12 +1575,14 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let c = colors
         let vc = EventEditorController(draft: draft, calendars: model.calendarGroups, editable: editable,
                                        calendar: model.calendar, colors: c)
-        let repo = model.repository
         let cal = model.calendar
-        vc.save = { draft, future in try await repo.save(draft, futureEvents: future, calendar: cal) }
-        vc.delete = { draft, future in
-            guard let id = draft.eventIdentifier, let start = draft.occurrenceStart else { return }
-            try await repo.delete(eventIdentifier: id, occurrenceStart: start, futureEvents: future)
+        vc.save = { [weak self] draft, future in
+            guard let self else { return }
+            try await self.saveEditorDraft(draft, futureEvents: future, calendar: cal)
+        }
+        vc.delete = { [weak self] draft, future in
+            guard let self else { return }
+            try await self.deleteEditorDraft(draft, futureEvents: future, calendar: cal)
         }
         vc.finish = { [weak self] result in
             guard let self else { return }
@@ -1505,6 +1630,23 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         panel.orderOut(nil)
         editorPanel = nil
         editorController = nil
+    }
+
+    private func saveEditorDraft(_ draft: EventDraft, futureEvents: Bool, calendar: Calendar) async throws {
+        if model.qaDemoData, let store = model.qaStore {
+            try store.save(draft, futureEvents: futureEvents, calendar: calendar)
+        } else {
+            try await model.repository.save(draft, futureEvents: futureEvents, calendar: calendar)
+        }
+    }
+
+    private func deleteEditorDraft(_ draft: EventDraft, futureEvents: Bool, calendar: Calendar) async throws {
+        guard let id = draft.eventIdentifier, let start = draft.occurrenceStart else { return }
+        if model.qaDemoData, let store = model.qaStore {
+            try store.delete(eventIdentifier: id, occurrenceStart: start, futureEvents: futureEvents, calendar: calendar)
+        } else {
+            try await model.repository.delete(eventIdentifier: id, occurrenceStart: start, futureEvents: futureEvents)
+        }
     }
 
     private func confirmDelete(_ e: EventSnapshot) {
