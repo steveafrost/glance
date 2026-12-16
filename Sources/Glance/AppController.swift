@@ -436,7 +436,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             "quickadd_message=\(content.quickAdd.messageLabel.isHidden ? "" : content.quickAdd.messageLabel.stringValue)",
             "agenda_events=\(agendaEvents)",
             "agenda_titles=\(qaAgendaTitles())",
-            "grid_selected=\(content.grid.model.eventCounts[searchSelectedIndex ?? 0] ?? 0)",
+            "grid_selected=\(content.grid.model.eventCounts[self.selected] ?? 0)",
             "editor=\(editorShown ? 1 : 0)",
             "focus_label=\(joinLabel)",
             editorState,
