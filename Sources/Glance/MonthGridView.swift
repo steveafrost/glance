@@ -15,9 +15,12 @@ final class MonthGridView: NSView {
         var highlighted: WeekdaySet
         var dots: [DayKey: [NSColor]]
         var geometry: GridGeometry
+        var eventCounts: [DayKey: Int] = [:]
     }
 
-    var model: Model { didSet { needsDisplay = true } }
+    var model: Model { didSet { needsDisplay = true; updateAccessibilityChildren() } }
+    var calendar = Calendar.autoupdatingCurrent { didSet { updateAccessibilityChildren() } }
+    private var dayElements: [DayAccessibilityElement] = []
     var colors: ThemeColors? { didSet { needsDisplay = true } }
 
     var onSelect: ((DayKey) -> Void)?
@@ -37,6 +40,7 @@ final class MonthGridView: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Calendar")
+        updateAccessibilityChildren()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -44,6 +48,28 @@ final class MonthGridView: NSView {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override var intrinsicContentSize: NSSize { model.geometry.size }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateAccessibilityChildren()
+    }
+
+    override func layout() {
+        super.layout()
+        updateAccessibilityChildren()
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok { needsDisplay = true }
+        return ok
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok { needsDisplay = true }
+        return ok
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -121,6 +147,13 @@ final class MonthGridView: NSView {
                     NSBezierPath(ovalIn: rect).fill()
                 }
             }
+        }
+        if window?.firstResponder === self {
+            colors.controlAccent.setStroke()
+            let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5),
+                                    xRadius: 8, yRadius: 8)
+            ring.lineWidth = 2
+            ring.stroke()
         }
     }
 
@@ -259,6 +292,31 @@ final class MonthGridView: NSView {
             guard let c = e.charactersIgnoringModifiers, c.count == 1, let ch = c.first else { return nil }
             return .character(ch)
         }
+    }
+
+    private func updateAccessibilityChildren() {
+        let grid = model.grid
+        var elements: [DayAccessibilityElement] = []
+        for i in 0..<(grid.visibleRows * MonthGrid.columns) {
+            guard let day = grid.visibleDay(at: i) else { continue }
+            let e = DayAccessibilityElement()
+            e.setAccessibilityRole(.button)
+            e.setAccessibilityLabel(AccessibilityText.dayCell(day: day, eventCount: model.eventCounts[day] ?? 0,
+                                                               isToday: day == model.today, isSelected: day == model.selected,
+                                                               calendar: calendar, locale: .autoupdatingCurrent))
+            e.setAccessibilityEnabled(true)
+            e.setAccessibilitySelected(day == model.selected)
+            let cell = model.geometry.cellRect(index: i)
+            e.setAccessibilityFrame(window.map { $0.convertToScreen(convert(cell, to: nil)) } ?? cell)
+            e.onPress = { [weak self] in
+                guard let self else { return }
+                self.window?.makeFirstResponder(self)
+                self.onSelect?(day)
+            }
+            elements.append(e)
+        }
+        dayElements = elements
+        setAccessibilityChildren(elements as [Any])
     }
 
     func qaRowText() -> String {
