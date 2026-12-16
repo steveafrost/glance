@@ -61,6 +61,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
         super.init(window: window)
+        for (kind, label) in [(NSWindow.ButtonType.closeButton, AccessibilityText.settingsWindowClose),
+                              (NSWindow.ButtonType.miniaturizeButton, AccessibilityText.settingsWindowMinimize),
+                              (NSWindow.ButtonType.zoomButton, AccessibilityText.settingsWindowZoom)] {
+            window.standardWindowButton(kind)?.setAccessibilityLabel(label)
+        }
         window.delegate = self
         focusMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let window = self.window, window.isVisible, NSApp.keyWindow === window,
