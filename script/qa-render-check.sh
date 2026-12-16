@@ -269,12 +269,12 @@ run_dump() {
     editor-repeat-alert)
       grep -Fq 'QA_SUMMARY row=Repeat | Every Week' "$LOG" || fail "$name: Every Week missing"
       grep -Fq 'QA_SUMMARY row=Alert | 10 Minutes Before' "$LOG" || fail "$name: 10 Minutes Before missing"
-      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXMenuButton label="Repeat, Every Week"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXPopUpButton label="Repeat, Every Week"' "$NLOG"; then
         pass_check "$name: Repeat popup reports Every Week"
       else
         fail_check "$name: Repeat popup reports Every Week"
       fi
-      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXMenuButton label="Alert, 10 Minutes Before"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXPopUpButton label="Alert, 10 Minutes Before"' "$NLOG"; then
         pass_check "$name: Alert popup reports 10 Minutes Before"
       else
         fail_check "$name: Alert popup reports 10 Minutes Before"
