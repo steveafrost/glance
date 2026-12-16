@@ -1,9 +1,7 @@
 name: Settings accessibility
-
 on:
   push:
     branches: [frost-settings-a11y]
-
 jobs:
   test:
     runs-on: macos-26
@@ -11,21 +9,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build app
         run: ./script/build-app.sh
-      - name: Print settings accessibility
-        run: |
-          mkdir -p /tmp/settings-a11y
-          for tab in general appearance calendars; do
-            pkill -x Glance 2>/dev/null || true
-            sleep 0.5
-            build/Glance.app/Contents/MacOS/Glance --show --keep-open -theme mocha --qa-day 2026-03-09 --qa-today 2026-03-10 --qa-demo-data --qa-keys "cmd+comma,tab-$tab,dump-settings" > "/tmp/settings-a11y/$tab.log" 2>&1 &
-            pid=$!
-            for i in $(seq 1 60); do
-              if grep -q "QA_SUMMARY surface=settings-$tab" "/tmp/settings-a11y/$tab.log" 2>/dev/null; then sleep 1; break; fi
-              if ! kill -0 $pid 2>/dev/null; then break; fi
-              sleep 0.5
-            done
-            kill $pid 2>/dev/null || true
-            wait $pid 2>/dev/null || true
-            echo "===== SETTINGS $tab ====="
-            grep -E '^(QA_SUMMARY|QA_A11Y|QA_TREE)' "/tmp/settings-a11y/$tab.log" || true
-          done
+      - name: Run tests
+        run: ./script/test.sh
+      - name: Offline check
+        run: ./script/check-offline.sh build/Glance.app
+      - name: QA render and accessibility check
+        run: bash script/qa-render-check.sh
