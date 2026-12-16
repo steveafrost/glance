@@ -456,38 +456,47 @@ private struct GeneralSettings: View {
                     HStack(spacing: 8) {
                         if state.loginError != nil {
                             AccentLink(title: "Open Login Items") { LoginItem.openSystemSettings() }
+                                .settingsFocusRing(.openLoginItems, radius: 4)
                         }
-                        ThemedSwitch(isOn: Binding(get: { state.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
+                        ThemedSwitch(isOn: Binding(get: { state.launchAtLogin }, set: { state.setLaunchAtLogin($0) }),
+                                     label: AccessibilityText.settingsOpenAtLogin)
+                            .settingsFocusRing(.openAtLogin, radius: 10)
                     }
                 }
                 SettingsRow(label: "Show or hide calendar", caption: state.hotKeyError ?? "A shortcut that works in any app") {
                     HotKeyField(combo: state.binding(\.hotKey), error: $state.hotKeyError)
+                        .settingsFocusRing(.hotKey)
                 }
             }
 
             SettingsSection(title: "Menu bar") {
                 SettingsRow(label: "Icon") {
                     ThemedMenuPicker(selection: iconChoice, options: SettingsModel.IconChoice.allCases.map { ($0, $0.title) },
-                                     width: 120)
+                                     width: 120, label: AccessibilityText.settingsIcon)
+                        .settingsFocusRing(.icon)
                 }
                 if SettingsModel.showsEmptyItemWarning(icon: iconChoice.wrappedValue, clockPattern: prefs.clockFormat) {
                     SettingsNote(text: "With no icon and no clock there’s nothing to click, so Glance keeps showing the date icon.")
                 }
                 ClockRows(state: state)
                 SettingsRow(label: "Meeting lead time", caption: "How early a call counts as current, for the agenda highlight and ⌘J") {
-                    ThemedStepper(value: state.binding(\.meetingLeadMinutes), range: 0...30, format: SettingsModel.minutes)
+                    ThemedStepper(value: state.binding(\.meetingLeadMinutes), range: 0...30, format: SettingsModel.minutes, label: AccessibilityText.settingsMeetingLead)
+                        .settingsFocusRing(.meetingLead)
                 }
                 SettingsRow(label: "Open at the top right of the screen", caption: "Instead of under the menu bar icon") {
-                    ThemedSwitch(isOn: state.binding(\.alwaysTopRight))
+                    ThemedSwitch(isOn: state.binding(\.alwaysTopRight), label: AccessibilityText.settingsAlwaysTopRight)
+                            .settingsFocusRing(.alwaysTopRight, radius: 10)
                 }
             }
 
             SettingsSection(title: "Agenda") {
                 SettingsRow(label: "Agenda length") {
-                    ThemedStepper(value: state.binding(\.agendaDays), range: 1...31, format: SettingsModel.days)
+                    ThemedStepper(value: state.binding(\.agendaDays), range: 1...31, format: SettingsModel.days, label: AccessibilityText.settingsAgendaLength)
+                        .settingsFocusRing(.agendaLength)
                 }
                 SettingsRow(label: "Show days without events") {
-                    ThemedSwitch(isOn: state.binding(\.showEmptyAgendaDays))
+                    ThemedSwitch(isOn: state.binding(\.showEmptyAgendaDays), label: AccessibilityText.settingsShowEmptyDays)
+                            .settingsFocusRing(.showEmptyDays, radius: 10)
                 }
             }
         }
@@ -517,7 +526,8 @@ private struct ClockRows: View {
         TimelineView(.periodic(from: .now, by: ClockFormat(pattern).usesSeconds ? 1 : 15)) { ctx in
             SettingsRow(label: "Clock", caption: Self.preview(pattern, at: ctx.date)) {
                 ThemedMenuPicker(selection: preset, options: SettingsModel.ClockPreset.allCases.map { ($0, title($0)) },
-                                 width: 170)
+                                 width: 170, label: AccessibilityText.settingsClock)
+                    .settingsFocusRing(.clock)
             }
         }
         if custom {
@@ -525,7 +535,8 @@ private struct ClockRows: View {
                 HStack {
                     Text("Pattern").font(.system(size: 13)).foregroundStyle(p.text)
                     Spacer()
-                    ThemedTextField(placeholder: "EEE h:mm a", text: $text, width: 200, monospaced: true)
+                    ThemedTextField(placeholder: "EEE h:mm a", label: AccessibilityText.settingsClockPattern, text: $text, width: 200, monospaced: true)
+                        .settingsFocusRing(.clockPattern)
                         .onChange(of: text) { _, new in Preferences.shared.clockFormat = new }
                 }
                 Text("Unicode date pattern: EEE weekday, d day, MMM month, h:mm a time, HH:mm 24-hour, ss seconds.")
@@ -585,16 +596,21 @@ private struct AppearanceSettings: View {
                                      dimmed: mode == .systemColors) {
                             setTheme(SettingsModel.ThemeMode.flavor(flavor).choice)
                         }
+                        .settingsFocusRing(.flavor(flavor.displayName), radius: 10)
                     }
                 }
                 .padding(12)
                 SettingsRow(label: "Match macOS appearance", caption: "Latte in Light mode, Mocha in Dark mode") {
                     ThemedSwitch(isOn: Binding(get: { mode == .matchSystem },
-                                               set: { setTheme($0 ? .catppuccinAuto : flavorChoice) }))
+                                               set: { setTheme($0 ? .catppuccinAuto : flavorChoice) }),
+                                 label: AccessibilityText.settingsMatchSystem)
+                        .settingsFocusRing(.matchSystem, radius: 10)
                 }
                 SettingsRow(label: "Use system colours", caption: "Native macOS colours instead of Catppuccin") {
                     ThemedSwitch(isOn: Binding(get: { mode == .systemColors },
-                                               set: { setTheme($0 ? .system : flavorChoice) }))
+                                               set: { setTheme($0 ? .system : flavorChoice) }),
+                                 label: AccessibilityText.settingsSystemColours)
+                        .settingsFocusRing(.systemColors, radius: 10)
                 }
             }
 
@@ -603,18 +619,22 @@ private struct AppearanceSettings: View {
                     ThemedMenuPicker(selection: state.binding(\.firstWeekdaySetting),
                                      options: [(0, "System (\(weekdays[Calendar.autoupdatingCurrent.firstWeekday - 1]))")]
                                          + (1...7).map { ($0, weekdays[$0 - 1]) },
-                                     width: 160)
+                                     width: 160, label: AccessibilityText.settingsWeekStarts)
+                        .settingsFocusRing(.weekStarts)
                 }
                 SettingsRow(label: "Highlighted days", caption: "Shaded columns in the grid") {
                     HStack(spacing: 4) {
                         ForEach(SettingsModel.orderedWeekdays(firstWeekday: prefs.firstWeekday), id: \.self) { wd in
                             DayChip(title: shortWeekdays[wd - 1], isOn: highlighted(wd))
+                                .settingsFocusRing(.day(wd), radius: 6)
                         }
                     }
                 }
-                SettingsRow(label: "Show week numbers") { ThemedSwitch(isOn: state.binding(\.showWeekNumbers)) }
+                SettingsRow(label: "Show week numbers") { ThemedSwitch(isOn: state.binding(\.showWeekNumbers), label: AccessibilityText.settingsShowWeekNumbers)
+                            .settingsFocusRing(.showWeekNumbers, radius: 10) }
                 SettingsRow(label: "Show event dots", caption: "Coloured dots under days with events") {
-                    ThemedSwitch(isOn: state.binding(\.showEventDots))
+                    ThemedSwitch(isOn: state.binding(\.showEventDots), label: AccessibilityText.settingsShowEventDots)
+                            .settingsFocusRing(.showEventDots, radius: 10)
                 }
             }
         }
@@ -736,6 +756,7 @@ private struct CalendarSettings: View {
                                     NSWorkspace.shared.open(url)
                                 }
                             }
+                            .settingsFocusRing(.openPrivacySettings, radius: 6)
                         }
                     }
                     .padding(12)
@@ -754,6 +775,7 @@ private struct CalendarSettings: View {
                         Text(group.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.overlay0)
                         Spacer()
                         AccentLink(title: allShown ? "Hide all" : "Show all") { state.setAll(ids, on: !allShown) }
+                            .settingsFocusRing(.showAll(group.title), radius: 4)
                     }
                     .padding(.horizontal, 12)
                     SettingsCard {
@@ -768,7 +790,9 @@ private struct CalendarSettings: View {
                                 }
                                 Spacer(minLength: 8)
                                 ThemedSwitch(isOn: Binding(get: { state.selected.contains(cal.id) },
-                                                           set: { state.setCalendar(cal.id, on: $0) }))
+                                                           set: { state.setCalendar(cal.id, on: $0) }),
+                                             label: cal.title)
+                                    .settingsFocusRing(.calendar(cal.id), radius: 10)
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 9)
@@ -798,6 +822,8 @@ private struct HotKeyField: View {
                             .frame(width: 22, height: 22).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(AccessibilityText.settingsClearShortcut))
+                    .settingsFocusRing(.clearHotKey, radius: 10)
                     .help("Clear the shortcut")
                     .padding(.trailing, 2)
                 }
@@ -836,6 +862,22 @@ struct HotKeyRecorder: NSViewRepresentable {
 
         override var acceptsFirstResponder: Bool { true }
         override var focusRingType: NSFocusRingType { get { .none } set {} }
+        override func isAccessibilityElement() -> Bool { true }
+        override func accessibilityRole() -> NSAccessibility.Role? { .button }
+        override func accessibilityLabel() -> String? { AccessibilityText.settingsShowOrHideCalendar }
+        override func accessibilityHelp() -> String? { AccessibilityText.settingsHotKeyHelp }
+        override func accessibilityValue() -> Any? {
+            if recording { return "Press keys…" }
+            if let combo { return combo.displayString(characterForKeyCode: KeyboardLayout.character(for:)) }
+            return "Record Shortcut"
+        }
+        override func accessibilityPerformPress() -> Bool {
+            guard let window else { return false }
+            window.makeFirstResponder(self)
+            recording = true
+            HotKeyCenter.shared.unregister()
+            return true
+        }
 
         override func mouseDown(with event: NSEvent) {
             window?.makeFirstResponder(self)
