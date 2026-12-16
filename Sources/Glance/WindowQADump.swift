@@ -108,8 +108,19 @@ enum WindowQADump {
         NSGraphicsContext.restoreGraphicsState()
         guard let image = docRep.cgImage else { return }
         let clip = scroll.contentView
-        let clipRect = root.convert(clip.bounds, from: clip)
-        let docRect = root.convert(document.bounds, from: document)
+        let rootHeight = root.bounds.height
+        // The theme frame is flipped (top-left origin); the bitmap context is
+        // bottom-left. Convert the scroll and document rects into the bitmap
+        // context so a short tab with a toolbar inset lands below the toolbar.
+        func inCard(_ rect: NSRect) -> CGRect {
+            if root.isFlipped {
+                return CGRect(x: rect.minX, y: rootHeight - rect.maxY,
+                              width: rect.width, height: rect.height)
+            }
+            return rect
+        }
+        let clipRect = inCard(root.convert(clip.bounds, from: clip))
+        let docRect = inCard(root.convert(document.bounds, from: document))
         let cg = ctx.cgContext
         cg.saveGState()
         cg.clip(to: clipRect)
@@ -140,6 +151,7 @@ enum WindowQADump {
                 + " docRect=" + String(describing: docRect)
                 + " docFlipped=" + (document.isFlipped ? "1" : "0")
                 + " clipFlipped=" + (clip.isFlipped ? "1" : "0")
+                + " rootFlipped=" + (root.isFlipped ? "1" : "0")
             qaWriteSummary(line)
         }
         for subview in view.subviews { logScrollLayout(in: subview, root: root, label: label) }
