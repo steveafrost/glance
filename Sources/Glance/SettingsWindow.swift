@@ -126,7 +126,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         state.tab = tab
         if state.focus != nil { state.focus = nil }
         window?.title = tab.title
-        window?.setAccessibilityLabel(AccessibilityText.settingsWindowTitle)
         refreshToolbarImages()
         // The new tab reports its height once laid out; fitWindow follows.
         if !animate { fitWindow(animate: false) }
