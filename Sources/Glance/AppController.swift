@@ -379,7 +379,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         qaPostSettingsKey(49); log("week-numbers-space")
         qaPostSettingsKey(49); log("week-numbers-restored")
         focus("Calendars"); qaPostSettingsKey(49); log("calendars-tab-selected")
-        focus("Personal"); log("personal-initial")
+        focus("Personal, Demo"); log("personal-initial")
         qaPostSettingsKey(49); log("personal-off")
         qaPostSettingsKey(49); log("personal-restored")
         log("final")
