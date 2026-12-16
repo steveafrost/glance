@@ -128,7 +128,12 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
         if let table = obj as? NSTableView {
             table.layoutSubtreeIfNeeded()
             for row in 0..<table.numberOfRows {
-                _ = table.view(atColumn: 0, row: row, makeIfNecessary: true)
+                if let rowView = table.rowView(atRow: row, makeIfNecessary: true) {
+                    walk(rowView, depth: depth + 1)
+                }
+                if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: true) {
+                    walk(cell, depth: depth + 1)
+                }
             }
         }
         var children = ax?.accessibilityChildren() ?? []
