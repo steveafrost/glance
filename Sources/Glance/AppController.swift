@@ -26,6 +26,14 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var meeting = MeetingSchedule.State(activeEventID: nil, nextChange: nil)
     private var clockTimer: Timer?
     private var meetingTimer: Timer?
+    private var searchOpen = false
+    private var searchLoaded = false
+    private var searchEvents: [EventSnapshot] = []
+    private var searchMatches: [EventSnapshot] = []
+    private var searchSelectedIndex: Int?
+    private var searchNow = Date()
+    private var searchGeneration = 0
+    private var searchTask: Task<Void, Never>?
     private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
     private var referenceItem: NSStatusItem?
     /// `--keep-open`: don't hide on losing focus (for screenshots while testing).
@@ -53,7 +61,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     func start() {
         reviewPrompt.recordLaunch()
         window.delegate = self
-        window.onCancel = { [weak self] in self?.hideCalendar() }
+        window.onCancel = { [weak self] in self?.handleCancel() }
         window.frameView.addSubview(content)
 
         status.onClick = { [weak self] in self?.toggleCalendar() }
@@ -282,6 +290,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         content.addButton.action = #selector(addEvent)
         content.menuButton.target = self
         content.menuButton.action = #selector(showOptionsMenu(_:))
+        content.searchButton.target = self
+        content.searchButton.action = #selector(searchClicked)
 
         let agenda = content.agenda
         agenda.onEdit = { [weak self] e in self?.edit(e) }
@@ -298,6 +308,9 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             self.content.needsLayout = true
             if self.window.isVisible { self.positionWindow(initial: false) }
         }
+        let search = content.search
+        search.field.delegate = self
+        content.searchResults.onOpen = { [weak self] e in self?.openSearchResult(e) }
     }
 
     private func onNotification(_ name: Notification.Name, center: NotificationCenter = .default, object: AnyObject? = nil,
@@ -486,11 +499,14 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             content.accessView.button.title = "Open Privacy Settings"
         }
 
+        if model.access != .granted, searchOpen { closeSearch(focusGrid: false) }
+
         content.agenda.today = today
         content.agenda.calendar = model.calendar
         content.agenda.setRows(Agenda.rows(eventsByDay: byDay, start: selected, days: prefs.agendaDays,
                                            showEmptyDays: prefs.showEmptyAgendaDays))
         updateMeetingState()
+        if searchOpen, model.access == .granted { reloadSearchEvents() }
         // The grid moves the agenda even when the window size doesn't change.
         if rowsChanged { content.needsLayout = true }
         if window.isVisible { positionWindow(initial: false) }
@@ -535,6 +551,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         window.orderOut(nil)
         hiddenAt = Date()
         content.quickAdd.clear()
+        closeSearch(focusGrid: false)
     }
 
     private var screens: [PopoverPlacement.Screen] {
@@ -610,7 +627,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             refreshAll()
         case .today: goToday()
         case .newEvent: newEvent(on: selected)
-        case .close: hideCalendar()
+        case .close: handleCancel()
+        case .openSearch: showSearch()
         case .openSettings: openSettings(nil)
         case .joinMeeting: joinFirstActiveMeeting()
         case .toggleWeekNumbers: prefs.showWeekNumbers.toggle()
@@ -680,35 +698,205 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     func controlTextDidBeginEditing(_ obj: Notification) {
-        if (obj.object as? NSTextField) === content.quickAdd.field {
+        guard let field = obj.object as? NSTextField else { return }
+        if field === content.quickAdd.field {
             content.quickAdd.fieldBox.focused = true
+        }
+        if field === content.search.field {
+            content.search.fieldBox.focused = true
         }
     }
 
     func controlTextDidEndEditing(_ obj: Notification) {
-        if (obj.object as? NSTextField) === content.quickAdd.field {
+        guard let field = obj.object as? NSTextField else { return }
+        if field === content.quickAdd.field {
             content.quickAdd.fieldBox.focused = false
+        }
+        if field === content.search.field {
+            content.search.fieldBox.focused = false
         }
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        if (obj.object as? NSTextField) === content.quickAdd.field {
+        guard let field = obj.object as? NSTextField else { return }
+        if field === content.quickAdd.field {
             content.quickAdd.clearMessage()
+        }
+        if field === content.search.field {
+            applySearchQuery()
         }
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-        guard control === content.quickAdd.field else { return false }
-        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-            submitQuickAdd()
-            return true
+        if control === content.quickAdd.field {
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                submitQuickAdd()
+                return true
+            }
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                content.quickAdd.clearMessage()
+                window.makeFirstResponder(content.grid)
+                return true
+            }
+            return false
         }
-        if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-            content.quickAdd.clearMessage()
-            window.makeFirstResponder(content.grid)
-            return true
+        if control === content.search.field {
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                openSelectedSearchResult()
+                return true
+            }
+            if commandSelector == #selector(NSResponder.moveUp(_:)) {
+                moveSearchSelection(-1)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.moveDown(_:)) {
+                moveSearchSelection(1)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                closeSearch()
+                return true
+            }
+            return false
         }
         return false
+    }
+
+    // MARK: Search
+
+    @objc private func searchClicked() {
+        showSearch()
+    }
+
+    private func handleCancel() {
+        if searchOpen {
+            closeSearch()
+        } else {
+            hideCalendar()
+        }
+    }
+
+    private func showSearch() {
+        guard model.access == .granted else { fixAccess(); return }
+        if searchOpen {
+            window.makeFirstResponder(content.search.field)
+            return
+        }
+        searchOpen = true
+        searchGeneration += 1
+        searchLoaded = false
+        searchEvents = []
+        searchMatches = []
+        searchSelectedIndex = nil
+        content.search.field.stringValue = ""
+        content.searching = true
+        content.showsSearchResults = false
+        content.quickAdd.clearMessage()
+        content.searchResults.set(events: [], totalCount: 0, selectedIndex: nil, message: nil, calendar: model.calendar)
+        content.needsLayout = true
+        if window.isVisible {
+            positionWindow(initial: false)
+        } else {
+            content.layoutSubtreeIfNeeded()
+        }
+        window.makeFirstResponder(content.search.field)
+        reloadSearchEvents()
+    }
+
+    private func closeSearch(focusGrid: Bool = true) {
+        guard searchOpen else { return }
+        searchOpen = false
+        searchGeneration += 1
+        searchTask?.cancel()
+        searchTask = nil
+        searchLoaded = false
+        searchEvents = []
+        searchMatches = []
+        searchSelectedIndex = nil
+        content.search.field.stringValue = ""
+        content.search.fieldBox.focused = false
+        content.searching = false
+        content.showsSearchResults = false
+        content.searchResults.set(events: [], totalCount: 0, selectedIndex: nil, message: nil, calendar: model.calendar)
+        content.needsLayout = true
+        if window.isVisible {
+            positionWindow(initial: false)
+        }
+        if focusGrid {
+            window.makeFirstResponder(content.grid)
+        }
+    }
+
+    private func reloadSearchEvents() {
+        guard searchOpen, model.access == .granted else { return }
+        searchGeneration += 1
+        let generation = searchGeneration
+        searchTask?.cancel()
+        searchTask = nil
+        searchLoaded = false
+        let now = Date()
+        searchNow = now
+        let range = EventSearch.window(now: now, calendar: model.calendar)
+        let calendar = model.calendar
+        let ids = prefs.selectedCalendarIDs
+        let repo = model.repository
+        searchTask = Task { [weak self] in
+            let events = await repo.events(from: range.lowerBound, to: range.upperBound,
+                                           calendarIDs: ids, calendar: calendar)
+            guard let self else { return }
+            guard self.searchOpen, self.searchGeneration == generation else { return }
+            self.searchTask = nil
+            self.searchEvents = events
+            self.searchLoaded = true
+            self.applySearchQuery()
+        }
+        applySearchQuery()
+    }
+
+    private func applySearchQuery() {
+        guard searchOpen else { return }
+        let query = content.search.field.stringValue
+        guard !EventSearch.isBlank(query) else {
+            searchMatches = []
+            searchSelectedIndex = nil
+            content.showsSearchResults = false
+            content.searchResults.set(events: [], totalCount: 0, selectedIndex: nil, message: nil, calendar: model.calendar)
+            return
+        }
+        content.showsSearchResults = true
+        guard searchLoaded else {
+            searchMatches = []
+            searchSelectedIndex = nil
+            content.searchResults.set(events: [], totalCount: 0, selectedIndex: nil, message: "Searching…", calendar: model.calendar)
+            return
+        }
+        let result = EventSearch.result(events: searchEvents, query: query, now: searchNow, calendar: model.calendar)
+        searchMatches = result.events
+        searchSelectedIndex = result.events.isEmpty ? nil : 0
+        content.searchResults.set(events: result.events, totalCount: result.totalCount,
+                                  selectedIndex: searchSelectedIndex,
+                                  message: result.events.isEmpty ? "No events match" : nil,
+                                  calendar: model.calendar)
+    }
+
+    private func moveSearchSelection(_ delta: Int) {
+        guard !searchMatches.isEmpty else { return }
+        let current = searchSelectedIndex ?? 0
+        let next = min(max(current + delta, 0), searchMatches.count - 1)
+        searchSelectedIndex = next
+        content.searchResults.setSelectedIndex(next)
+    }
+
+    private func openSelectedSearchResult() {
+        guard let index = searchSelectedIndex, index < searchMatches.count else { return }
+        openSearchResult(searchMatches[index])
+    }
+
+    private func openSearchResult(_ event: EventSnapshot) {
+        let day = DayKey(date: event.start, calendar: model.calendar)
+        closeSearch(focusGrid: false)
+        select(day)
+        edit(event)
     }
 
     private func cellRect(for day: DayKey) -> CGRect {
