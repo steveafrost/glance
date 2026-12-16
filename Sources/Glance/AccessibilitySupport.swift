@@ -19,11 +19,6 @@ final class FocusRingButton: NSButton {
 
     override var acceptsFirstResponder: Bool { true }
 
-    override func setAccessibilityLabel(_ accessibilityLabel: String?) {
-        super.setAccessibilityLabel(accessibilityLabel)
-        cell?.setAccessibilityLabel(accessibilityLabel)
-    }
-
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
         if ok { needsDisplay = true }
@@ -44,6 +39,13 @@ final class FocusRingButton: NSButton {
         path.lineWidth = 2
         path.stroke()
     }
+}
+
+/// Set a button's spoken label on both the button and its cell.
+@MainActor
+func setButtonAccessibilityLabel(_ button: NSButton, _ label: String) {
+    button.setAccessibilityLabel(label)
+    button.cell?.setAccessibilityLabel(label)
 }
 
 /// A rounded outline view used as a focus ring over the agenda list.
