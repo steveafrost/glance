@@ -49,6 +49,7 @@ enum WindowQADump {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = cardCtx
         view.cacheDisplay(in: frame, to: cardRep)
+        captureScrollDocuments(in: window.contentView ?? view, root: view, into: cardCtx, scale: scale)
         NSGraphicsContext.restoreGraphicsState()
 
         // Pass 2: rounded card on a transparent margin, so the image reads as a
@@ -74,6 +75,41 @@ enum WindowQADump {
         pb.setData(data, forType: pngType)
         let dims = "\(Int(total.width))x\(Int(total.height))@\(Int(scale))x"
         log.notice("qa dump-\(label, privacy: .public) published \(dims, privacy: .public)")
+    }
+
+    /// cacheDisplay draws the AppKit chrome from the theme frame but skips the
+    /// SwiftUI body inside its NSHostingView. Render each scroll view's document
+    /// view into the card at its place in the window so Settings keeps its body.
+    private static func captureScrollDocuments(in view: NSView, root: NSView, into ctx: NSGraphicsContext, scale: CGFloat) {
+        if let scroll = view as? NSScrollView, let document = scroll.documentView {
+            captureDocument(document, in: scroll, root: root, into: ctx, scale: scale)
+        }
+        for subview in view.subviews {
+            captureScrollDocuments(in: subview, root: root, into: ctx, scale: scale)
+        }
+    }
+
+    private static func captureDocument(_ document: NSView, in scroll: NSScrollView, root: NSView,
+                                        into ctx: NSGraphicsContext, scale: CGFloat) {
+        document.layoutSubtreeIfNeeded()
+        document.displayIfNeeded()
+        guard document.bounds.width > 1, document.bounds.height > 1,
+              let docRep = bitmap(size: document.bounds.size, scale: scale) else { return }
+        docRep.size = document.bounds.size
+        guard let docCtx = NSGraphicsContext(bitmapImageRep: docRep) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = docCtx
+        document.cacheDisplay(in: document.bounds, to: docRep)
+        NSGraphicsContext.restoreGraphicsState()
+        guard let image = docRep.cgImage else { return }
+        let clip = scroll.contentView
+        let clipRect = root.convert(clip.bounds, from: clip)
+        let docRect = root.convert(document.bounds, from: document)
+        let cg = ctx.cgContext
+        cg.saveGState()
+        cg.clip(to: clipRect)
+        cg.draw(image, in: docRect)
+        cg.restoreGState()
     }
 
     private static func bitmap(size: CGSize, scale: CGFloat) -> NSBitmapImageRep? {
