@@ -216,6 +216,10 @@ struct ThemedStepper: View {
         .accessibilityAdjustableAction { dir in
             value = min(max(value + (dir == .increment ? 1 : -1), range.lowerBound), range.upperBound)
         }
+        .accessibilityRepresentation {
+            Stepper(value: $value, in: range) { Text(label) }
+        }
+        .focusable()
     }
 
     private func step(_ symbol: String, by delta: Int) -> some View {

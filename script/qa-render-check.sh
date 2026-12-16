@@ -400,6 +400,13 @@ run_settings() {
     settings-appearance) title=Appearance ;;
     settings-calendars) title=Calendars ;;
   esac
+  if [[ "$name" == settings-general ]]; then
+    if grep -Fq 'QA_A11Y surface=settings-general role=AXIncrementor label="Meeting lead time"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-general role=AXIncrementor label="Agenda length"' "$NLOG"; then
+      pass_check "$name: General steppers are AXIncrementor"
+    else
+      fail_check "$name: General steppers are AXIncrementor"
+    fi
+  fi
   if grep -Fq "QA_A11Y surface=$name role=AXButton label=\"$title, selected\"" "$NLOG"; then
     pass_check "$name: tab selector reports $title selected"
   else
@@ -498,6 +505,92 @@ run_settings_focus() {
   echo "qa-render-check: $name OK: $checked"
 }
 
+key_line() { grep -Fm1 "QA_KEY|stage=$1|" "$LOG" || true; }
+key_check() {
+  local stage=$1 fragment=$2 desc=$3 line
+  line=$(key_line "$stage")
+  if [[ -n "$line" && "$line" == *"$fragment"* ]]; then
+    pass_check "$desc"
+  else
+    echo "stage $stage missing [$fragment]: $line" >&2
+    fail_check "$desc"
+  fi
+}
+
+run_settings_keyboard() {
+  local name=settings-keyboard
+  LOG="$OUTDIR/$name.log"
+  rm -f "$LOG"
+  pkill -x Glance 2>/dev/null || true
+  sleep 0.5
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-today "$TODAY" --qa-demo-data --qa-preferences com.steveafrost.Glance.qa.settingskeys --qa-keys "cmd+comma,tab-general,settings-keyboard-test" > "$LOG" 2>&1 &
+  local pid=$!
+  local i
+  for i in $(seq 1 300); do
+    if grep -q '^QA_KEY|stage=final|' "$LOG"; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  sleep 0.5
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  grep '^QA_KEY|' "$LOG" > "$LOG.key" || true
+  cat "$LOG.key"
+  grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: keyboard test did not finish"
+  key_check initial 'focus=none|title=General' 'keyboard: Settings starts unfocused on General'
+  key_check tab-general 'focus=General|' 'keyboard: Tab reaches General'
+  key_check tab-general '|ax_role=AXButton|ax_label=General, selected|ax_focused=1|' 'keyboard: General is the focused AX button'
+  key_check tab-appearance 'focus=Appearance|' 'keyboard: Tab reaches Appearance'
+  key_check tab-appearance '|ax_role=AXButton|ax_label=Appearance|ax_focused=1|' 'keyboard: Appearance is the focused AX button'
+  key_check tab-calendars 'focus=Calendars|' 'keyboard: Tab reaches Calendars'
+  key_check tab-calendars '|ax_role=AXButton|ax_label=Calendars|ax_focused=1|' 'keyboard: Calendars is the focused AX button'
+  key_check shift-tab-appearance '|focus=Appearance|title=General|' 'keyboard: Shift-Tab returns to Appearance'
+  key_check shift-tab-appearance '|ax_role=AXButton|ax_label=Appearance|ax_focused=1|' 'keyboard: Shift-Tab focuses the Appearance AX button'
+  key_check activate-appearance 'title=Appearance' 'keyboard: Space selects Appearance'
+  key_check activate-general 'title=General' 'keyboard: Space selects General'
+  key_check activate-calendars 'title=Calendars' 'keyboard: Space selects Calendars'
+  key_check activate-general-again 'title=General' 'keyboard: Space returns to General'
+  key_check lead-initial 'focus=Meeting lead time|' 'keyboard: Tab reaches Meeting lead time'
+  key_check lead-initial '|ax_role=AXIncrementor|ax_label=Meeting lead time|ax_focused=1|' 'keyboard: Meeting lead time is a focused AXIncrementor'
+  key_check lead-initial 'meeting_lead=5' 'keyboard: Meeting lead time starts at 5'
+  key_check lead-up 'meeting_lead=6' 'keyboard: Up raises Meeting lead time to 6'
+  key_check lead-down 'meeting_lead=5' 'keyboard: Down restores Meeting lead time to 5'
+  key_check lead-max 'meeting_lead=30' 'keyboard: Meeting lead time clamps at 30'
+  key_check lead-max-still 'meeting_lead=30' 'keyboard: Meeting lead time stays at 30 at the upper bound'
+  key_check lead-min 'meeting_lead=0' 'keyboard: Meeting lead time clamps at 0'
+  key_check lead-min-still 'meeting_lead=0' 'keyboard: Meeting lead time stays at 0 at the lower bound'
+  key_check lead-restored 'meeting_lead=5' 'keyboard: Meeting lead time restored to 5'
+  key_check top-right-initial '|ax_role=AXCheckBox|ax_label=Open at the top right of the screen|ax_focused=1|' 'keyboard: General switch is a focused AXCheckBox'
+  key_check top-right-initial 'always_top_right=0' 'keyboard: General switch starts off'
+  key_check top-right-space 'always_top_right=1' 'keyboard: Space turns the General switch on'
+  key_check top-right-restored 'always_top_right=0' 'keyboard: Space restores the General switch off'
+  key_check agenda-initial 'focus=Agenda length|' 'keyboard: Tab reaches Agenda length'
+  key_check agenda-initial '|ax_role=AXIncrementor|ax_label=Agenda length|ax_focused=1|' 'keyboard: Agenda length is a focused AXIncrementor'
+  key_check agenda-initial 'agenda_days=7' 'keyboard: Agenda length starts at 7'
+  key_check agenda-up 'agenda_days=8' 'keyboard: Up raises Agenda length to 8'
+  key_check agenda-down 'agenda_days=7' 'keyboard: Down restores Agenda length to 7'
+  key_check agenda-min 'agenda_days=1' 'keyboard: Agenda length clamps at 1'
+  key_check agenda-min-still 'agenda_days=1' 'keyboard: Agenda length stays at 1 at the lower bound'
+  key_check agenda-max 'agenda_days=31' 'keyboard: Agenda length clamps at 31'
+  key_check agenda-max-still 'agenda_days=31' 'keyboard: Agenda length stays at 31 at the upper bound'
+  key_check agenda-restored 'agenda_days=7' 'keyboard: Agenda length restored to 7'
+  key_check week-numbers-initial '|ax_role=AXCheckBox|ax_label=Show week numbers|ax_focused=1|' 'keyboard: Appearance switch is a focused AXCheckBox'
+  key_check week-numbers-initial 'show_week_numbers=0' 'keyboard: Appearance switch starts off'
+  key_check week-numbers-space 'show_week_numbers=1' 'keyboard: Space turns the Appearance switch on'
+  key_check week-numbers-restored 'show_week_numbers=0' 'keyboard: Space restores the Appearance switch off'
+  key_check personal-initial '|ax_role=AXCheckBox|ax_label=Personal|ax_focused=1|' 'keyboard: Calendars switch is a focused AXCheckBox'
+  key_check personal-initial 'calendars=all' 'keyboard: Calendars switch starts on'
+  key_check personal-off 'calendars=1' 'keyboard: Space turns the Calendars switch off'
+  key_check personal-restored 'calendars=all' 'keyboard: Space restores the Calendars switch on'
+  key_check final 'meeting_lead=5 agenda_days=7 always_top_right=0 show_week_numbers=0 show_event_dots=1 calendars=all theme=mocha' 'keyboard: demo preferences restored to starting values'
+  if grep -q 'ax_role=AXUnknown' "$LOG.key"; then
+    fail_check "$name: no focused control is AXUnknown"
+  else
+    pass_check "$name: no focused control is AXUnknown"
+  fi
+  echo "qa-render-check: $name OK: $LOG.key"
+}
+
 run_dump quickadd-message popover dump-quickadd-message
 run_dump search popover dump-search
 run_dump upnext-join popover dump-upnext-join
@@ -509,5 +602,6 @@ run_settings settings-general general
 run_settings settings-appearance appearance
 run_settings settings-calendars calendars
 run_settings_focus
+run_settings_keyboard
 
 echo "qa-render-check: OK ($OUTDIR)"
