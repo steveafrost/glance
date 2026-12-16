@@ -392,7 +392,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         for row in content.agenda.rows {
             if case .event = row { agendaEvents += 1 }
         }
-        let selected = searchSelectedIndex.map(String.init) ?? ""
+        let selectedIndex = searchSelectedIndex.map(String.init) ?? ""
         let selectedTitle = searchSelectedIndex.flatMap { $0 < searchMatches.count ? searchMatches[$0].title : nil } ?? ""
         let editorState = editorShown ? (editorController?.qaKeyState() ?? "") : "title=|start=|end=|repeat=|alert=|calendar=|editor_title_focused=0"
         let parts = [
@@ -403,7 +403,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             "search=\(searchOpen ? 1 : 0)",
             "query=\(content.search.field.stringValue)",
             "matches=\(searchMatches.count)",
-            "selected=\(selected)",
+            "selected=\(selectedIndex)",
             "selected_title=\(selectedTitle)",
             "quickadd=\(content.quickAdd.field.stringValue)",
             "quickadd_visible=\(content.quickAdd.isHidden ? 0 : 1)",
