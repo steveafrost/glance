@@ -70,6 +70,7 @@ public enum GridCommand: Equatable, Sendable {
     case close
     case openSettings
     case joinMeeting
+    case openSearch
     case toggleWeekNumbers
 }
 
@@ -107,6 +108,7 @@ public enum GridNavigation {
         case (.escape, []): .close
         case (.character(","), .command): .openSettings
         case (.character("j"), .command): .joinMeeting
+        case (.character("f"), .command): .openSearch
         case (.character("w"), []): .toggleWeekNumbers
         default: nil
         }
