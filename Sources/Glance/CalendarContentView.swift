@@ -12,6 +12,7 @@ final class CalendarContentView: NSView {
     let agenda = AgendaView()
     let accessView = AccessMessageView()
     let quickAdd = QuickAddBar()
+    let upNext = UpNextView()
 
     static let headerHeight: CGFloat = 30
     static let gapAboveDivider: CGFloat = 6
@@ -23,6 +24,7 @@ final class CalendarContentView: NSView {
             accessView.isHidden = !showsAccessMessage
             agenda.isHidden = showsAccessMessage
             quickAdd.isHidden = showsAccessMessage
+            upNext.isHidden = showsAccessMessage
             needsLayout = true
         }
     }
@@ -34,7 +36,7 @@ final class CalendarContentView: NSView {
         monthLabel.lineBreakMode = .byTruncatingTail
         divider.wantsLayer = true
         accessView.isHidden = true
-        [monthLabel, addButton, menuButton, grid, divider, quickAdd, agenda, accessView].forEach(addSubview)
+        [monthLabel, addButton, menuButton, grid, divider, quickAdd, upNext, agenda, accessView].forEach(addSubview)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -57,6 +59,7 @@ final class CalendarContentView: NSView {
         divider.layer?.backgroundColor = colors.divider.cgColor
         accessView.apply(colors)
         quickAdd.apply(colors)
+        upNext.apply(colors)
         grid.colors = colors
         agenda.colors = colors
     }
@@ -66,7 +69,10 @@ final class CalendarContentView: NSView {
     /// Height taken by the quick-add bar above the agenda, or zero when hidden.
     var quickAddAreaHeight: CGFloat { showsAccessMessage ? 0 : quickAdd.preferredHeight }
 
-    /// Total height for the current grid, quick-add bar and agenda height.
+    /// Height taken by the Up next row below the quick-add bar, or zero when hidden.
+    var upNextAreaHeight: CGFloat { showsAccessMessage ? 0 : UpNextView.height }
+
+    /// Total height for the current grid, quick-add bar, Up next row and agenda height.
     var preferredHeight: CGFloat {
         fixedHeight + (showsAccessMessage ? accessHeight : agendaHeight)
     }
@@ -75,7 +81,7 @@ final class CalendarContentView: NSView {
 
     /// Height of everything except the agenda.
     var fixedHeight: CGFloat {
-        Self.headerHeight + grid.model.geometry.size.height + Self.gapAboveDivider + 1 + Self.gapBelowDivider + quickAddAreaHeight
+        Self.headerHeight + grid.model.geometry.size.height + Self.gapAboveDivider + 1 + Self.gapBelowDivider + quickAddAreaHeight + upNextAreaHeight
     }
 
     override func layout() {
@@ -94,11 +100,14 @@ final class CalendarContentView: NSView {
         let lowerY = dividerY + 1 + Self.gapBelowDivider
         if showsAccessMessage {
             quickAdd.frame = .zero
+            upNext.frame = .zero
             agenda.frame = CGRect(x: 0, y: lowerY, width: w, height: max(0, bounds.height - lowerY))
         } else {
             let qh = quickAdd.preferredHeight
             quickAdd.frame = CGRect(x: 8, y: lowerY, width: max(0, w - 16), height: qh)
-            let agendaY = lowerY + qh
+            let upY = lowerY + qh
+            upNext.frame = CGRect(x: 8, y: upY, width: max(0, w - 16), height: UpNextView.height)
+            let agendaY = upY + UpNextView.height
             agenda.frame = CGRect(x: 0, y: agendaY, width: w, height: max(0, bounds.height - agendaY))
         }
         accessView.frame = agenda.frame
