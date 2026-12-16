@@ -125,6 +125,17 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
         if isElement || role == "AXWindow" {
             qaWriteSummary("QA_A11Y surface=\(surface) role=\(role) label=\"\(qaA11YEscaped(label))\" value=\"\(qaA11YEscaped(value))\" help=\"\(qaA11YEscaped(help))\" enabled=\(enabled ? "true" : "false")")
         }
+        if let view = obj as? NSView {
+            let cls = String(describing: type(of: obj))
+            if cls.contains("Hosting") || cls.contains("SwiftUI") {
+                let kids = ax?.accessibilityChildren() ?? []
+                qaWriteSummary("QA_TREE class=" + cls + " role=" + role + " axChildren=" + String(kids.count) + " subviews=" + String(view.subviews.count))
+                for k in kids {
+                    let krole = (k as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
+                    qaWriteSummary("QA_TREE child class=" + String(describing: type(of: k)) + " role=" + krole)
+                }
+            }
+        }
         if let table = obj as? NSTableView {
             table.layoutSubtreeIfNeeded()
             for row in 0..<table.numberOfRows {
