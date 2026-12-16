@@ -24,6 +24,9 @@ public enum AccessibilityText {
     public static let settingsWeekStarts = "Week starts on"
     public static let settingsShowWeekNumbers = "Show week numbers"
     public static let settingsShowEventDots = "Show event dots"
+    public static let settingsWindowClose = "Close"
+    public static let settingsWindowMinimize = "Minimize"
+    public static let settingsWindowZoom = "Zoom"
 
     public static func settingsTabTitle(_ title: String, selected: Bool) -> String {
         return selected ? title + ", selected" : title
