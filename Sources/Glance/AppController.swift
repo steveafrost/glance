@@ -262,7 +262,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                    title: "Existing custom rule", surface: "editor-custom")
             })
         case "popover-keyboard-test":
-            return (delay: 0.5, run: { [weak self] in self?.runPopoverKeyboardQA() })
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverKeyboardQA() } })
         case "settings-keyboard-test":
             return (delay: 0.5, run: { [weak self] in self?.runSettingsKeyboardQA() })
         case "settings-calendar-keyboard-test":
@@ -318,7 +318,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     /// Post one app-local key event through the application queue and normal event loop. QA only.
-    private func qaPostPopoverKey(_ keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = []) {
+    private func qaPostPopoverKey(_ keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = []) async {
         let target: NSWindow = NSApp.keyWindow ?? window
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                            timestamp: ProcessInfo.processInfo.systemUptime,
@@ -330,25 +330,25 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                         inMode: .default, dequeue: true) {
             NSApp.sendEvent(queued)
         }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.04))
+        try? await Task.sleep(nanoseconds: 60_000_000)
     }
 
-    private func qaTypePopoverText(_ text: String) {
+    private func qaTypePopoverText(_ text: String) async {
         for ch in text {
             if ch == " " {
-                qaPostPopoverKey(49, characters: " ")
+                await qaPostPopoverKey(49, characters: " ")
             } else {
-                qaPostPopoverKey(0, characters: String(ch), modifiers: ch.isUppercase ? [.shift] : [])
+                await qaPostPopoverKey(0, characters: String(ch), modifiers: ch.isUppercase ? [.shift] : [])
             }
         }
     }
 
-    private func qaWaitPopover(_ condition: () -> Bool, attempts: Int = 80) {
+    private func qaWaitPopover(_ condition: () -> Bool, attempts: Int = 80) async {
         for _ in 0..<attempts {
             if condition() { break }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            try? await Task.sleep(nanoseconds: 50_000_000)
         }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        try? await Task.sleep(nanoseconds: 150_000_000)
     }
 
     private func qaPopoverFocusName() -> String {
@@ -394,7 +394,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         return parts.joined(separator: "|")
     }
 
-    private func runPopoverKeyboardQA() {
+    private func runPopoverKeyboardQA() async {
         guard window.isVisible else {
             qaWriteSummary("QA_KEY|stage=error|error=no popover")
             return
@@ -402,44 +402,44 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
         log("initial")
         // d) Up next Join is reachable by Tab and Shift-Tab; never press Space on it.
-        qaPostPopoverKey(48, characters: "\t"); log("join-tab")
-        qaPostPopoverKey(48, characters: "\t"); log("agenda-after-join")
-        qaPostPopoverKey(48, characters: "\t", modifiers: [.shift]); log("join-shift-tab")
-        qaPostPopoverKey(48, characters: "\t", modifiers: [.shift]); log("grid-after-join")
+        await qaPostPopoverKey(48, characters: "\t"); log("join-tab")
+        await qaPostPopoverKey(48, characters: "\t"); log("agenda-after-join")
+        await qaPostPopoverKey(48, characters: "\t", modifiers: [.shift]); log("join-shift-tab")
+        await qaPostPopoverKey(48, characters: "\t", modifiers: [.shift]); log("grid-after-join")
         // a) Tab from the grid reaches quick add; type the line and open the editor.
-        qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-1")
-        qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-2")
-        qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-3")
-        qaTypePopoverText("Dentist Fri 14:00"); log("quickadd-typed")
-        qaPostPopoverKey(36, characters: "\r")
-        qaWaitPopover { self.editorShown }
+        await qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-1")
+        await qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-2")
+        await qaPostPopoverKey(48, characters: "\t"); log("quickadd-tab-3")
+        await qaTypePopoverText("Dentist Fri 14:00"); log("quickadd-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
         log("quickadd-editor")
         // b) Esc closes the editor, keeps the popover, returns focus to the grid.
-        qaPostPopoverKey(53, characters: "\u{1b}")
-        qaWaitPopover { !self.editorShown }
+        await qaPostPopoverKey(53, characters: "\u{1b}")
+        await qaWaitPopover { !self.editorShown }
         log("quickadd-esc")
         // c) Cmd-F opens search; type lunch; move Down and Up; Return opens its event.
-        qaPostPopoverKey(3, characters: "f", modifiers: [.command])
-        qaWaitPopover { self.searchOpen }
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
         log("search-open")
-        qaTypePopoverText("lunch")
-        qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        await qaTypePopoverText("lunch")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
         log("search-typed")
-        qaPostPopoverKey(125, characters: "\u{F701}"); log("search-down")
-        qaPostPopoverKey(126, characters: "\u{F700}"); log("search-up")
-        qaPostPopoverKey(36, characters: "\r")
-        qaWaitPopover { self.editorShown }
+        await qaPostPopoverKey(125, characters: "\u{F701}"); log("search-down")
+        await qaPostPopoverKey(126, characters: "\u{F700}"); log("search-up")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
         log("search-return-editor")
-        qaPostPopoverKey(53, characters: "\u{1b}")
-        qaWaitPopover { !self.editorShown }
+        await qaPostPopoverKey(53, characters: "\u{1b}")
+        await qaWaitPopover { !self.editorShown }
         log("search-editor-esc")
         // e) Esc in a non-empty search closes search only, not the popover.
-        qaPostPopoverKey(3, characters: "f", modifiers: [.command])
-        qaWaitPopover { self.searchOpen }
-        qaTypePopoverText("lunch")
-        qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
+        await qaTypePopoverText("lunch")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
         log("search-esc-before")
-        qaPostPopoverKey(53, characters: "\u{1b}")
+        await qaPostPopoverKey(53, characters: "\u{1b}")
         log("search-esc")
         log("final")
     }
