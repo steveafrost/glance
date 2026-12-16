@@ -21,35 +21,35 @@ final class EventSearchTests: XCTestCase {
     func testCaseInsensitiveTitleMatch() {
         let e = makeEvent("dentist", title: "Dentist Appointment",
                           start: date(2026, 12, 15, 9), end: date(2026, 12, 15, 10), cal: cal)
-        XCTAssertEqual(EventSearch.filter(events: [e], query: "DENTIST").map { $0.id }, ["dentist"])
+        XCTAssertEqual(EventSearch.filter(events: [e], query: "DENTIST").map { $0.eventIdentifier }, ["dentist"])
     }
 
     func testDiacriticInsensitiveMatch() {
         let e = makeEvent("cafe", title: "Café",
                           start: date(2026, 12, 15, 9), end: date(2026, 12, 15, 10), cal: cal)
-        XCTAssertEqual(EventSearch.filter(events: [e], query: "cafe").map { $0.id }, ["cafe"])
-        XCTAssertEqual(EventSearch.filter(events: [e], query: "CAFÉ").map { $0.id }, ["cafe"])
+        XCTAssertEqual(EventSearch.filter(events: [e], query: "cafe").map { $0.eventIdentifier }, ["cafe"])
+        XCTAssertEqual(EventSearch.filter(events: [e], query: "CAFÉ").map { $0.eventIdentifier }, ["cafe"])
     }
 
     func testMatchInLocation() {
         let e = makeEvent("lunch", title: "Lunch",
                           start: date(2026, 12, 15, 12), end: date(2026, 12, 15, 13),
                           location: "Café Central", cal: cal)
-        XCTAssertEqual(EventSearch.filter(events: [e], query: "cafe").map { $0.id }, ["lunch"])
+        XCTAssertEqual(EventSearch.filter(events: [e], query: "cafe").map { $0.eventIdentifier }, ["lunch"])
     }
 
     func testMatchInNotes() {
         let e = makeEvent("plan", title: "Planning",
                           start: date(2026, 12, 15, 14), end: date(2026, 12, 15, 15),
                           notes: "Bring the quarterly report", cal: cal)
-        XCTAssertEqual(EventSearch.filter(events: [e], query: "quarterly").map { $0.id }, ["plan"])
+        XCTAssertEqual(EventSearch.filter(events: [e], query: "quarterly").map { $0.eventIdentifier }, ["plan"])
     }
 
     func testMultiWordQueryRequiresEveryWord() {
         let e = makeEvent("lunch", title: "Lunch with Sam",
                           start: date(2026, 12, 15, 12), end: date(2026, 12, 15, 13),
                           location: "Cafe", cal: cal)
-        XCTAssertEqual(EventSearch.filter(events: [e], query: "  lunch   cafe ").map { $0.id }, ["lunch"])
+        XCTAssertEqual(EventSearch.filter(events: [e], query: "  lunch   cafe ").map { $0.eventIdentifier }, ["lunch"])
         XCTAssertTrue(EventSearch.filter(events: [e], query: "lunch dentist").isEmpty)
     }
 
@@ -75,13 +75,13 @@ final class EventSearchTests: XCTestCase {
         let accepted = makeEvent("accepted", title: "Dentist",
                                  start: date(2026, 12, 16, 9), end: date(2026, 12, 16, 10), cal: cal)
         XCTAssertTrue(EventSearch.filter(events: [declined], query: "dentist").isEmpty)
-        XCTAssertEqual(EventSearch.filter(events: [declined, accepted], query: "dentist").map { $0.id }, ["accepted"])
+        XCTAssertEqual(EventSearch.filter(events: [declined, accepted], query: "dentist").map { $0.eventIdentifier }, ["accepted"])
     }
 
     func testAllDayIncluded() {
         let e = makeEvent("day", title: "Café Day",
                           start: date(2026, 12, 15), end: date(2026, 12, 16), allDay: true, cal: cal)
-        XCTAssertEqual(EventSearch.filter(events: [e], query: "cafe").map { $0.id }, ["day"])
+        XCTAssertEqual(EventSearch.filter(events: [e], query: "cafe").map { $0.eventIdentifier }, ["day"])
     }
 
     func testSortByStartEarliestFirst() {
@@ -91,7 +91,7 @@ final class EventSearchTests: XCTestCase {
                               start: date(2026, 12, 15, 9), end: date(2026, 12, 15, 10), cal: cal)
         let middle = makeEvent("middle", title: "Meeting middle",
                                start: date(2026, 12, 15, 12), end: date(2026, 12, 15, 13), cal: cal)
-        let ids = EventSearch.filter(events: [late, early, middle], query: "meeting").map { $0.id }
+        let ids = EventSearch.filter(events: [late, early, middle], query: "meeting").map { $0.eventIdentifier }
         XCTAssertEqual(ids, ["early", "middle", "late"])
     }
 
@@ -106,8 +106,8 @@ final class EventSearchTests: XCTestCase {
         XCTAssertEqual(r.events.count, 50)
         XCTAssertEqual(r.totalCount, 55)
         XCTAssertTrue(r.hasMore)
-        XCTAssertEqual(r.events.first?.id, "m0")
-        XCTAssertEqual(r.events.last?.id, "m49")
+        XCTAssertEqual(r.events.first?.eventIdentifier, "m0")
+        XCTAssertEqual(r.events.last?.eventIdentifier, "m49")
 
         let exactly50 = Array(events.prefix(50))
         let full = EventSearch.result(events: exactly50, query: "match")
@@ -130,7 +130,7 @@ final class EventSearchTests: XCTestCase {
                               start: date(2027, 12, 15, 9), end: date(2027, 12, 15, 10), cal: cal)
         let after = makeEvent("after", title: "Edge",
                               start: date(2027, 12, 16), end: date(2027, 12, 16, 1), cal: cal)
-        let ids = EventSearch.filter(events: [before, after, atEnd, atStart], query: "edge", now: now, calendar: cal).map { $0.id }
+        let ids = EventSearch.filter(events: [before, after, atEnd, atStart], query: "edge", now: now, calendar: cal).map { $0.eventIdentifier }
         XCTAssertEqual(ids, ["start-edge", "end-edge"])
         XCTAssertTrue(EventSearch.isInWindow(atStart, window: window))
         XCTAssertFalse(EventSearch.isInWindow(before, window: window))
