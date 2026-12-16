@@ -127,6 +127,22 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
         if isElement || role == "AXWindow" {
             qaWriteSummary("QA_A11Y surface=\(surface) role=\(role) label=\"\(qaA11YEscaped(label))\" value=\"\(qaA11YEscaped(value))\" help=\"\(qaA11YEscaped(help))\" enabled=\(enabled ? "true" : "false")")
         }
+        if let view = obj as? NSView {
+            let cls = String(describing: type(of: obj))
+            if cls.contains("Hosting") {
+                let kids = ax?.accessibilityChildren() ?? []
+                let flag = String(describing: NSApplication.shared.value(forKey: "accessibilityEnhancedUserInterface"))
+                qaWriteSummary("QA_TREE class=" + cls + " role=" + role + " flag=" + flag + " axChildren=" + String(kids.count) + " subviews=" + String(view.subviews.count))
+                for k in kids {
+                    let krole = (k as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
+                    qaWriteSummary("QA_TREE child class=" + String(describing: type(of: k)) + " role=" + krole)
+                }
+                for s in view.subviews.prefix(30) {
+                    let srole = (s as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
+                    qaWriteSummary("QA_TREE subview class=" + String(describing: type(of: s)) + " role=" + srole)
+                }
+            }
+        }
         if let table = obj as? NSTableView {
             table.layoutSubtreeIfNeeded()
             for row in 0..<table.numberOfRows {
