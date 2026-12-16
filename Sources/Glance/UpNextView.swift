@@ -8,7 +8,7 @@ final class UpNextView: NSView {
     private let timeLabel = NSTextField(labelWithString: "")
     private let titleLabel = NSTextField(labelWithString: "")
     private let messageLabel = NSTextField(labelWithString: "Nothing coming up")
-    private let joinButton = NSButton(title: "Join", target: nil, action: nil)
+    private let joinButton = FocusRingButton(title: "Join", target: nil, action: nil)
     private var representedEvent: EventSnapshot?
     var onJoin: ((EventSnapshot) -> Void)?
 
@@ -32,6 +32,9 @@ final class UpNextView: NSView {
         joinButton.target = self
         joinButton.action = #selector(joinClicked)
         [caption, timeLabel, titleLabel, messageLabel, joinButton].forEach(addSubview)
+        [caption, timeLabel, titleLabel, messageLabel].forEach { $0.setAccessibilityElement(false) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -47,6 +50,7 @@ final class UpNextView: NSView {
             .foregroundColor: colors.controlAccent,
             .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
         ])
+        joinButton.ringColor = colors.controlAccent
         joinButton.layer?.backgroundColor = colors.surface0.cgColor
         joinButton.layer?.borderColor = colors.surface1.cgColor
         joinButton.layer?.borderWidth = 1
@@ -75,10 +79,10 @@ final class UpNextView: NSView {
             joinButton.isHidden = event.meetingURL == nil
             if let url = event.meetingURL, let provider = MeetingLinkParser.classify(url)?.provider {
                 joinButton.toolTip = "Join " + provider.displayName + " meeting"
-                joinButton.setAccessibilityLabel("Join " + provider.displayName + " meeting")
+                joinButton.setAccessibilityLabel(AccessibilityText.joinButton(providerName: provider.displayName, title: event.title))
             } else {
                 joinButton.toolTip = "Join meeting"
-                joinButton.setAccessibilityLabel("Join meeting")
+                joinButton.setAccessibilityLabel(AccessibilityText.joinButton(providerName: nil, title: event.title))
             }
         } else {
             timeLabel.stringValue = ""
@@ -88,7 +92,9 @@ final class UpNextView: NSView {
             titleLabel.isHidden = true
             messageLabel.isHidden = false
             joinButton.isHidden = true
+            joinButton.setAccessibilityLabel("Join meeting")
         }
+        setAccessibilityLabel(AccessibilityText.upNext(event: event, now: now, calendar: calendar, locale: .autoupdatingCurrent))
         needsLayout = true
     }
 
@@ -116,6 +122,8 @@ final class UpNextView: NSView {
         guard let representedEvent else { return }
         onJoin?(representedEvent)
     }
+
+    var focusTarget: NSView? { joinButton.isHidden ? nil : joinButton }
 
     func qaRowText() -> String {
         if let e = representedEvent {
