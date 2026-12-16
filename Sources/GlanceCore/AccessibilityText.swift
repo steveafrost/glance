@@ -7,6 +7,35 @@ public enum AccessibilityText {
     public static let searchLabel = "Search events"
     public static let searchHelp = "Type a few letters to search all calendars, one year back and forward."
     public static let gridLabel = "Month"
+    public static let settingsWindowTitle = "Glance Settings"
+    public static let settingsOpenAtLogin = "Open at login"
+    public static let settingsShowOrHideCalendar = "Show or hide calendar"
+    public static let settingsHotKeyHelp = "Press Return to record a shortcut."
+    public static let settingsClearShortcut = "Clear shortcut"
+    public static let settingsIcon = "Icon"
+    public static let settingsClock = "Clock"
+    public static let settingsClockPattern = "Clock pattern"
+    public static let settingsMeetingLead = "Meeting lead time"
+    public static let settingsAlwaysTopRight = "Open at the top right of the screen"
+    public static let settingsAgendaLength = "Agenda length"
+    public static let settingsShowEmptyDays = "Show days without events"
+    public static let settingsMatchSystem = "Match macOS appearance"
+    public static let settingsSystemColours = "Use system colours"
+    public static let settingsWeekStarts = "Week starts on"
+    public static let settingsShowWeekNumbers = "Show week numbers"
+    public static let settingsShowEventDots = "Show event dots"
+
+    public static func settingsTabTitle(_ title: String, selected: Bool) -> String {
+        return selected ? title + ", selected" : title
+    }
+
+    public static func settingsPopupLabel(_ field: String, value: String) -> String {
+        return value.isEmpty ? field : field + ", " + value
+    }
+
+    public static func settingsSwitchValue(isOn: Bool) -> String {
+        return isOn ? "On" : "Off"
+    }
 
     public static func monthHeading(_ month: MonthKey, calendar: Calendar, locale: Locale) -> String {
         let f = formatter("MMMMyyyy", calendar: calendar, locale: locale)
