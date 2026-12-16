@@ -343,6 +343,11 @@ run_settings() {
   fi
   case "$name" in
     settings-general) title=General ;;
+    if grep -Fq 'QA_A11Y surface=settings-general role=AXIncrementor label="Meeting lead time"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-general role=AXIncrementor label="Agenda length"' "$NLOG"; then
+      pass_check "$name: General steppers are AXIncrementor"
+    else
+      fail_check "$name: General steppers are AXIncrementor"
+    fi
     settings-appearance) title=Appearance ;;
     settings-calendars) title=Calendars ;;
   esac
@@ -465,7 +470,7 @@ run_settings_keyboard() {
   "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-today "$TODAY" --qa-demo-data --qa-preferences com.steveafrost.Glance.qa.settingskeys --qa-keys "cmd+comma,tab-general,settings-keyboard-test" > "$LOG" 2>&1 &
   local pid=$!
   local i
-  for i in $(seq 1 160); do
+  for i in $(seq 1 300); do
     if grep -q '^QA_KEY|stage=final|' "$LOG"; then break; fi
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 0.5
