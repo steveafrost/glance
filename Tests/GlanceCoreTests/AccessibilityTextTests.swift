@@ -135,5 +135,8 @@ final class AccessibilityTextTests: XCTestCase {
         XCTAssertEqual(AccessibilityText.settingsWindowTitle, "Glance Settings")
         XCTAssertFalse(AccessibilityText.settingsClockPattern.isEmpty)
         XCTAssertFalse(AccessibilityText.settingsWindowTitle.isEmpty)
+        XCTAssertEqual(AccessibilityText.settingsWindowClose, "Close")
+        XCTAssertEqual(AccessibilityText.settingsWindowMinimize, "Minimize")
+        XCTAssertEqual(AccessibilityText.settingsWindowZoom, "Zoom")
     }
 }
