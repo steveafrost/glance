@@ -268,12 +268,12 @@ run_dump() {
     editor-repeat-alert)
       grep -Fq 'QA_SUMMARY row=Repeat | Every Week' "$LOG" || fail "$name: Every Week missing"
       grep -Fq 'QA_SUMMARY row=Alert | 10 Minutes Before' "$LOG" || fail "$name: 10 Minutes Before missing"
-      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXPopUpButton label="Repeat, Every Week"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXMenuButton label="Repeat, Every Week"' "$NLOG"; then
         pass_check "$name: Repeat popup reports Every Week"
       else
         fail_check "$name: Repeat popup reports Every Week"
       fi
-      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXPopUpButton label="Alert, 10 Minutes Before"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXMenuButton label="Alert, 10 Minutes Before"' "$NLOG"; then
         pass_check "$name: Alert popup reports 10 Minutes Before"
       else
         fail_check "$name: Alert popup reports 10 Minutes Before"
@@ -350,7 +350,7 @@ run_settings() {
     fail_check "$name: tab selector reports $title selected"
   fi
   local empty_label
-  empty_label=$(grep -E '^QA_A11Y surface='$name' role=AX(Button|CheckBox|PopUpButton|TextField|DateField|ComboBox|Slider|SearchField|RadioButton|Link|Incrementor|MenuButton) ' "$NLOG" | grep ' label=""' | head -1 || true)
+  empty_label=$(grep -E '^QA_A11Y surface='$name' role=AX(Button|CheckBox|PopUpButton|TextField|DateField|ComboBox|Slider|SearchField|RadioButton|Link|Incrementor|MenuButton|Unknown) ' "$NLOG" | grep ' label=""' | head -1 || true)
   if [[ -z "$empty_label" ]]; then
     pass_check "$name: no interactive control has an empty label"
   else
@@ -359,36 +359,36 @@ run_settings() {
   fi
   case "$name" in
     settings-general)
-      if grep -Fq 'QA_A11Y surface=settings-general role=AXStaticText label="Menu bar"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-general role=AXStaticText label="Agenda"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=settings-general role=AXHeading label="Menu bar"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-general role=AXHeading label="Agenda"' "$NLOG"; then
         pass_check "$name: tab headings exposed (Menu bar, Agenda)"
       else
         fail_check "$name: tab headings exposed (Menu bar, Agenda)"
       fi
-      if grep -Fq 'QA_A11Y surface=settings-general role=AXPopUpButton label="Icon, Outline"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=settings-general role=AXMenuButton label="Icon, Outline"' "$NLOG"; then
         pass_check "$name: Icon popup reports Outline"
       else
         fail_check "$name: Icon popup reports Outline"
       fi
-      if grep -Eq '^QA_A11Y surface=settings-general role=AXPopUpButton label="Clock, [^"]+"' "$NLOG"; then
+      if grep -Eq '^QA_A11Y surface=settings-general role=AXMenuButton label="Clock, [^"]+"' "$NLOG"; then
         pass_check "$name: Clock popup reports its current value"
       else
         fail_check "$name: Clock popup reports its current value"
       fi
       ;;
     settings-appearance)
-      if grep -Fq 'QA_A11Y surface=settings-appearance role=AXStaticText label="Theme"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-appearance role=AXStaticText label="Calendar"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=settings-appearance role=AXHeading label="Theme"' "$NLOG" && grep -Fq 'QA_A11Y surface=settings-appearance role=AXHeading label="Calendar"' "$NLOG"; then
         pass_check "$name: tab headings exposed (Theme, Calendar)"
       else
         fail_check "$name: tab headings exposed (Theme, Calendar)"
       fi
-      if grep -Eq '^QA_A11Y surface=settings-appearance role=AXPopUpButton label="Week starts on, [^"]+"' "$NLOG"; then
+      if grep -Eq '^QA_A11Y surface=settings-appearance role=AXMenuButton label="Week starts on, [^"]+"' "$NLOG"; then
         pass_check "$name: Week starts on popup reports its current value"
       else
         fail_check "$name: Week starts on popup reports its current value"
       fi
       ;;
     settings-calendars)
-      if grep -Fq 'QA_A11Y surface=settings-calendars role=AXStaticText label="Demo"' "$NLOG"; then
+      if grep -Fq 'QA_A11Y surface=settings-calendars role=AXHeading label="Demo"' "$NLOG"; then
         pass_check "$name: tab heading exposed (Demo)"
       else
         fail_check "$name: tab heading exposed (Demo)"
