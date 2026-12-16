@@ -86,6 +86,14 @@ changes, including if an updater is added back.
   or a click selects the event's day and opens the event editor. Esc closes
   search. It shows at most 50 results and a short More matches note when
   there are more.
+- **Accessibility and keyboard**: Tab and Shift-Tab cycle through quick add
+  (or search while it is open), the month grid, the Up next Join button and
+  the agenda, with a theme-coloured focus ring on the focused control.
+  VoiceOver reads each visible day with its full date, event count, today and
+  selected state; each agenda row with time or All day, title, location and
+  meeting link; the Up next row; search results with their count and selected
+  state; and every editor control, with the Repeat and Alert values spoken.
+  Month changes, quick add messages and search counts are announced.
 - **Calendars**: choose which appear, grouped by account.
 - **Week numbers**, highlighted weekdays and first day of week.
 - **Global hotkey** (Carbon, recorded in Settings) and **Open at login**.
