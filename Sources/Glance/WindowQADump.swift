@@ -51,6 +51,10 @@ enum WindowQADump {
         guard let cardCtx = NSGraphicsContext(bitmapImageRep: cardRep) else { return }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = cardCtx
+        if let background = window.backgroundColor {
+            background.setFill()
+            NSBezierPath(rect: frame).fill()
+        }
         view.cacheDisplay(in: frame, to: cardRep)
         captureScrollDocuments(in: window.contentView ?? view, root: view, into: cardCtx, scale: scale)
         NSGraphicsContext.restoreGraphicsState()
