@@ -13,18 +13,5 @@ jobs:
         run: ./script/test.sh
       - name: Offline check
         run: ./script/check-offline.sh build/Glance.app
-      - name: Settings keyboard probe
-        run: |
-          build/Glance.app/Contents/MacOS/Glance --show --keep-open -theme mocha --qa-day 2026-03-09 --qa-today 2026-03-10 --qa-demo-data --qa-preferences com.steveafrost.Glance.qa.settingskeys --qa-keys "cmd+comma,tab-general,settings-keyboard-test" > /tmp/glance-keyboard.log 2>&1 &
-          pid=$!
-          for i in $(seq 1 160); do
-            grep -q '^QA_KEY stage="final"' /tmp/glance-keyboard.log && break
-            kill -0 "$pid" 2>/dev/null || break
-            sleep 0.5
-          done
-          sleep 1
-          kill "$pid" 2>/dev/null || true
-          wait "$pid" 2>/dev/null || true
-          grep '^QA_KEY' /tmp/glance-keyboard.log || true
-          echo "--- log tail ---"
-          tail -80 /tmp/glance-keyboard.log
+      - name: QA render and accessibility check
+        run: bash script/qa-render-check.sh
