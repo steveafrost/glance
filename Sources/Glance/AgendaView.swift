@@ -5,8 +5,9 @@ import GlanceCore
 @MainActor
 final class AgendaView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private let table = AgendaTableView()
+    private let focusRing = FocusRingView()
     private(set) var rows: [AgendaRow] = []
-    var colors: ThemeColors? { didSet { table.reloadData() } }
+    var colors: ThemeColors? { didSet { table.reloadData(); focusRing.ringColor = colors?.controlAccent } }
     var activeMeetingID: String? { didSet { if activeMeetingID != oldValue { table.reloadData() } } }
     var calendar = Calendar.autoupdatingCurrent
     var today = DayKey(date: Date(), calendar: .autoupdatingCurrent)
@@ -42,6 +43,12 @@ final class AgendaView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate
         table.action = #selector(rowClicked)
         table.menuProvider = { [weak self] row in self?.menu(forRow: row) }
         documentView = table
+        focusRing.isHidden = true
+        focusRing.autoresizingMask = [.width, .height]
+        addSubview(focusRing)
+        table.onFocusChange = { [weak self] focused in
+            self?.focusRing.isHidden = !focused
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -51,6 +58,8 @@ final class AgendaView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate
         self.rows = rows
         table.reloadData()
     }
+
+    var focusTarget: NSView { table }
 
     /// Height needed to show every row without scrolling.
     var contentHeight: CGFloat {
@@ -68,6 +77,7 @@ final class AgendaView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate
     override func layout() {
         super.layout()
         table.tableColumns.first?.width = contentSize.width
+        focusRing.frame = bounds.insetBy(dx: 1, dy: 1)
     }
 
     // MARK: Data source
@@ -98,9 +108,10 @@ final class AgendaView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate
         case .event(let e, let day):
             let v = tableView.makeView(withIdentifier: EventCell.id, owner: nil) as? EventCell ?? EventCell()
             let time = Agenda.timeText(for: e, on: day, calendar: calendar, locale: .autoupdatingCurrent)
-            v.configure(event: e, time: time, colors: colors, isActiveMeeting: e.id == activeMeetingID,
+            v.configure(event: e, day: day, time: time, colors: colors, isActiveMeeting: e.id == activeMeetingID,
                         isPast: e.end < Date() && !EventBucketing.treatsAsAllDay(e, on: day, calendar: calendar))
             v.onJoin = { [weak self] in self?.onJoin?(e) }
+            v.onOpen = { [weak self] in self?.onEdit?(e) }
             return v
         }
     }
@@ -183,7 +194,27 @@ final class ClosureMenuItem: NSMenuItem {
 @MainActor
 final class AgendaTableView: NSTableView {
     var menuProvider: ((Int) -> NSMenu?)?
+    var onFocusChange: ((Bool) -> Void)?
     private var hoveredRow = -1
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok {
+            needsDisplay = true
+            onFocusChange?(true)
+        }
+        return ok
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok {
+            onFocusChange?(false)
+        }
+        return ok
+    }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let row = self.row(at: convert(event.locationInWindow, from: nil))
@@ -247,6 +278,7 @@ final class DayHeaderCell: NSTableCellView {
         identifier = Self.id
         label.font = .systemFont(ofSize: 11, weight: .semibold)
         label.lineBreakMode = .byTruncatingTail
+        label.setAccessibilityElement(false)
         divider.wantsLayer = true
         addSubview(label)
         addSubview(divider)
@@ -274,6 +306,9 @@ final class DayHeaderCell: NSTableCellView {
         divider.layer?.backgroundColor = colors.divider.cgColor
         showsDivider = !isFirst
         divider.isHidden = !showsDivider
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel(text)
         needsLayout = true
     }
 
@@ -293,12 +328,18 @@ final class NoEventsCell: NSTableCellView {
         super.init(frame: .zero)
         identifier = Self.id
         label.font = .systemFont(ofSize: 12)
+        label.setAccessibilityElement(false)
         addSubview(label)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func configure(colors: ThemeColors) { label.textColor = colors.otherMonthText }
+    func configure(colors: ThemeColors) {
+        label.textColor = colors.otherMonthText
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel(label.stringValue)
+    }
 
     override func layout() {
         super.layout()
@@ -312,8 +353,9 @@ final class EventCell: NSTableCellView {
     private let dot = NSView()
     private let title = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
-    private let join = NSButton()
+    private let join = FocusRingButton()
     var onJoin: (() -> Void)?
+    var onOpen: (() -> Void)?
 
     init() {
         super.init(frame: .zero)
@@ -332,11 +374,14 @@ final class EventCell: NSTableCellView {
         join.action = #selector(joinClicked)
         join.toolTip = "Join meeting"
         [dot, title, detail, join].forEach(addSubview)
+        [dot, title, detail].forEach { $0.setAccessibilityElement(false) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func configure(event e: EventSnapshot, time: String, colors: ThemeColors, isActiveMeeting: Bool, isPast: Bool) {
+    func configure(event e: EventSnapshot, day: DayKey, time: String, colors: ThemeColors, isActiveMeeting: Bool, isPast: Bool) {
         dot.layer?.backgroundColor = NSColor(rgba: e.color).cgColor
         title.stringValue = e.title
         title.textColor = isPast ? colors.secondaryText : colors.primaryText
@@ -348,11 +393,16 @@ final class EventCell: NSTableCellView {
         detail.stringValue = parts.joined(separator: " · ")
         detail.textColor = colors.secondaryText
         join.isHidden = e.meetingURL == nil
+        join.ringColor = colors.controlAccent
         if let url = e.meetingURL, let p = MeetingLinkParser.classify(url)?.provider {
             join.toolTip = "Join \(p.displayName) meeting"
-            join.setAccessibilityLabel("Join \(p.displayName) meeting")
+            join.setAccessibilityLabel(AccessibilityText.joinButton(providerName: p.displayName, title: e.title))
+        } else if e.meetingURL != nil {
+            join.toolTip = "Join meeting"
+            join.setAccessibilityLabel(AccessibilityText.joinButton(providerName: nil, title: e.title))
         }
         join.contentTintColor = isActiveMeeting ? colors.meeting : colors.secondaryText
+        setAccessibilityLabel(AccessibilityText.agendaRow(event: e, day: day, calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent))
         alphaValue = isPast ? 0.7 : 1
         needsLayout = true
     }
@@ -365,6 +415,11 @@ final class EventCell: NSTableCellView {
         title.frame = CGRect(x: 22, y: bounds.height - 20, width: textW, height: 17)
         detail.frame = CGRect(x: 22, y: 4, width: textW, height: 14)
         join.frame = CGRect(x: bounds.width - joinW - 4, y: (bounds.height - 24) / 2, width: joinW, height: 24)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onOpen?()
+        return true
     }
 
     @objc private func joinClicked() { onJoin?() }
