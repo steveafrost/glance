@@ -362,6 +362,14 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
 
     private func hideError() { errorLabel.isHidden = true }
 
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            saveClicked()
+            return true
+        }
+        return false
+    }
+
     func controlTextDidChange(_ obj: Notification) { hideError() }
 
     /// Ask whether a change to a recurring event applies to future events. Nil = cancelled.
