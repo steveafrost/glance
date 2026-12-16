@@ -340,6 +340,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 let target: NSWindow = NSApp.modalWindow ?? NSApp.windows.first(where: { $0.isVisible && $0 !== self.window && $0 !== self.editorPanel }) ?? NSApp.keyWindow ?? self.window
+                let wins = NSApp.windows.map { "\(type(of: $0)):\($0.windowNumber):\($0.isVisible ? 1 : 0)" }.joined(separator: ",")
+                qaWriteSummary("QA_KEY|stage=alert|target=\(target.windowNumber)|modal=\(NSApp.modalWindow?.windowNumber ?? -1)|key=\(NSApp.keyWindow?.windowNumber ?? -1)|windows=\(wins)")
                 guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                                                    timestamp: ProcessInfo.processInfo.systemUptime,
                                                    windowNumber: target.windowNumber, context: nil,
