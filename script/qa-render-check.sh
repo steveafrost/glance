@@ -773,6 +773,70 @@ run_settings_calendar_keyboard() {
   echo "qa-render-check: $name OK: $LOG.key"
 }
 
+run_popover_keyboard() {
+  local name=popover-keyboard
+  LOG="$OUTDIR/$name.log"
+  rm -f "$LOG"
+  pkill -x Glance 2>/dev/null || true
+  sleep 0.5
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-today "$DAY" --qa-now 2026-03-09T08:00 --qa-demo-data --qa-preferences com.steveafrost.Glance.qa.popoverkeys --qa-keys "popover-keyboard-test" > "$LOG" 2>&1 &
+  local pid=$!
+  local i
+  for i in $(seq 1 300); do
+    if grep -q '^QA_KEY|stage=final|' "$LOG"; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  sleep 0.5
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  grep '^QA_KEY|' "$LOG" > "$LOG.key" || true
+  cat "$LOG.key"
+  grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: popover keyboard test did not finish"
+  local initial_events
+  initial_events=$(key_line initial | sed -n 's/.*|agenda_events=\([0-9]*\)|editor=.*/\1/p')
+  key_check initial 'focus=grid|' 'popover keyboard: starts with focus on the grid'
+  key_check initial '|visible=1|' 'popover keyboard: popover is visible'
+  key_check initial '|focus_label=Join Google Meet meeting for Standup|' 'popover keyboard: Up next Join names Standup'
+  key_check join-tab 'focus=join|' 'popover keyboard: Tab reaches the Up next Join button'
+  key_check join-tab '|focus_label=Join Google Meet meeting for Standup|' 'popover keyboard: Join button names its event on Tab focus'
+  key_check agenda-after-join 'focus=agenda|' 'popover keyboard: Tab leaves Join for the agenda'
+  key_check join-shift-tab 'focus=join|' 'popover keyboard: Shift-Tab returns to Join'
+  key_check join-shift-tab '|focus_label=Join Google Meet meeting for Standup|' 'popover keyboard: Join button names its event on Shift-Tab focus'
+  key_check grid-after-join 'focus=grid|' 'popover keyboard: Shift-Tab returns to the grid'
+  key_check quickadd-tab-1 'focus=join|' 'popover keyboard: Tab from grid steps through Join'
+  key_check quickadd-tab-2 'focus=agenda|' 'popover keyboard: Tab from Join steps through agenda'
+  key_check quickadd-tab-3 'focus=quickadd|' 'popover keyboard: Tab reaches the quick add field'
+  key_check quickadd-typed '|quickadd=Dentist Fri 14:00|' 'popover keyboard: quick add field holds the typed line'
+  key_check quickadd-editor '|editor=1|' 'popover keyboard: Return opens the editor'
+  key_check quickadd-editor '|focus=editor-title|' 'popover keyboard: editor focuses the title field'
+  key_check quickadd-editor '|title=Dentist|start=2026-03-13 14:00|end=2026-03-13 15:00|repeat=Never|alert=None|calendar=Work|' 'popover keyboard: editor has Dentist on Friday 14:00 to 15:00'
+  key_check quickadd-esc 'focus=grid|' 'popover keyboard: Esc in editor returns focus to grid'
+  key_check quickadd-esc '|visible=1|' 'popover keyboard: Esc in editor keeps the popover open'
+  key_check quickadd-esc '|editor=0|' 'popover keyboard: Esc closes the editor'
+  key_check quickadd-esc "|agenda_events=$initial_events|" 'popover keyboard: Esc adds no agenda event'
+  key_check search-open 'focus=search|' 'popover keyboard: Cmd-F focuses search'
+  key_check search-open '|query=|' 'popover keyboard: search starts with an empty query'
+  key_check search-typed '|search=1|query=lunch|matches=2|selected=0|selected_title=Lunch with Priya|' 'popover keyboard: typing lunch finds two events and selects Lunch with Priya'
+  key_check search-typed '|quickadd_visible=0|' 'popover keyboard: search replaces the quick add bar'
+  key_check search-down '|matches=2|selected=1|selected_title=Team lunch|' 'popover keyboard: Down selects Team lunch'
+  key_check search-up '|matches=2|selected=0|selected_title=Lunch with Priya|' 'popover keyboard: Up returns to Lunch with Priya'
+  key_check search-return-editor '|editor=1|' 'popover keyboard: Return opens the selected search event'
+  key_check search-return-editor '|title=Lunch with Priya|start=2026-03-02 13:30|end=2026-03-02 14:30|repeat=Never|alert=None|calendar=Personal|' 'popover keyboard: editor shows Lunch with Priya'
+  key_check search-editor-esc 'focus=grid|' 'popover keyboard: Esc in search editor returns focus to grid'
+  key_check search-editor-esc '|visible=1|search=0|query=|' 'popover keyboard: search is closed and quick add is back'
+  key_check search-editor-esc '|quickadd_visible=1|' 'popover keyboard: quick add is visible again'
+  key_check search-editor-esc '|editor=0|' 'popover keyboard: search editor is closed'
+  key_check search-esc-before '|search=1|query=lunch|matches=2|' 'popover keyboard: search is open with lunch before Esc'
+  key_check search-esc '|visible=1|search=0|query=|matches=0|' 'popover keyboard: Esc closes search but keeps the popover'
+  key_check search-esc '|quickadd_visible=1|' 'popover keyboard: quick add bar is back after Esc closes search'
+  key_check search-esc 'focus=grid|' 'popover keyboard: Esc in search returns focus to grid'
+  key_check final 'focus=grid|' 'popover keyboard: final focus is on the grid'
+  key_check final '|visible=1|search=0|query=|' 'popover keyboard: final popover is visible with no search'
+  key_check final '|editor=0|' 'popover keyboard: final editor is closed'
+  echo "qa-render-check: $name OK: $LOG.key"
+}
+
 run_popover_save_case() {
   local token=$1
   local name="popover-save-$token"
@@ -844,5 +908,6 @@ run_settings_focus
 run_settings_keyboard
 run_settings_calendar_keyboard
 run_popover_save
+run_popover_keyboard
 
 echo "qa-render-check: OK ($OUTDIR)"
