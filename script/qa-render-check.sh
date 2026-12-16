@@ -3,7 +3,7 @@
 # build with demo data. Fail if a PNG is missing, empty or blank, or if the
 # running app's printed window height disagrees with the sum of its parts.
 #
-# script/qa-render-check.sh [OUTDIR] [DAY]
+# script/qa-render-check.sh [OUTDIR] [DAY] [TODAY]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source script/xcode-env.sh
@@ -12,6 +12,8 @@ OUTDIR=${1:-}
 if [[ -z "$OUTDIR" ]]; then OUTDIR=/tmp/glance-qa-render; fi
 DAY=${2:-}
 if [[ -z "$DAY" ]]; then DAY=2026-03-09; fi
+TODAY=${3:-}
+if [[ -z "$TODAY" ]]; then TODAY=2026-03-10; fi
 APP=build/Glance.app
 
 mkdir -p "$OUTDIR"
@@ -98,6 +100,15 @@ fail() {
   exit 1
 }
 
+pass_check() {
+  echo "qa-render-check: CHECK PASS $1"
+}
+
+fail_check() {
+  echo "qa-render-check: CHECK FAIL $1" >&2
+  exit 1
+}
+
 val() {
   sed -n "s/^QA_SUMMARY $1=//p" "$LOG" | head -1 | tr -d '\r'
 }
@@ -110,7 +121,7 @@ run_dump() {
   pkill -x Glance 2>/dev/null || true
   sleep 0.5
   "$WORK/extract" clear
-  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-demo-data --qa-keys "$key" > "$LOG" 2>&1 &
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day "$DAY" --qa-today "$TODAY" --qa-demo-data --qa-keys "$key" > "$LOG" 2>&1 &
   local pid=$!
   local ok=0
   local i
@@ -133,6 +144,11 @@ run_dump() {
 
   echo "--- $name ($checked) ---"
   grep '^QA_SUMMARY ' "$LOG"
+  grep -q '^QA_A11Y surface=' "$LOG" || fail "$name: no QA_A11Y in stdout"
+  grep '^QA_A11Y ' "$LOG" > "$LOG.a11y"
+  cat "$LOG.a11y"
+  local NLOG="$LOG.norm"
+  perl -CSD -pe 's/\x{202F}/ /g; s/\x{00A0}/ /g' "$LOG" > "$NLOG"
 
   local kind_val win_w win_h pad arrow sum
   kind_val=$(val kind)
@@ -177,16 +193,70 @@ run_dump() {
   rows=$(grep -c '^QA_SUMMARY row=' "$LOG" || true)
   [[ "$rows" -gt 0 ]] || fail "$name: no row text in summary"
 
+  local today_label selected_label
+  today_label=$(LC_ALL=C date -j -f "%Y-%m-%d" "$TODAY" "+%B %d, %Y" | sed 's/ 0\([0-9]\),/ \1,/')
+  selected_label=$(LC_ALL=C date -j -f "%Y-%m-%d" "$DAY" "+%B %d, %Y" | sed 's/ 0\([0-9]\),/ \1,/')
+  if [[ "$kind" == "popover" ]]; then
+    if grep -Eq '^QA_A11Y surface='"$name"' role=AXButton .*label="[^"]*'"$today_label"'[^"]*today' "$NLOG"; then
+      pass_check "$name: today day cell includes $today_label and today"
+    else
+      fail_check "$name: today day cell includes $today_label and today"
+    fi
+    if grep -Eq '^QA_A11Y surface='"$name"' role=AXButton .*label="[^"]*'"$selected_label"'[^"]*selected' "$NLOG"; then
+      pass_check "$name: selected day cell includes $selected_label and selected"
+    else
+      fail_check "$name: selected day cell includes $selected_label and selected"
+    fi
+    local empty_label
+    empty_label=$(grep -E '^QA_A11Y surface='"$name"' role=AX(Button|CheckBox|PopUpButton|TextField|DateField|ComboBox|Slider|SearchField|RadioButton|Link|Incrementor) ' "$NLOG" | grep ' label=""' | head -1 || true)
+    if [[ -z "$empty_label" ]]; then
+      pass_check "$name: no interactive control has an empty label"
+    else
+      echo "$empty_label" >&2
+      fail_check "$name: interactive control has an empty label"
+    fi
+
+    local up up_time up_title expected_upnext
+    up=$(grep '^QA_SUMMARY row=upnext ' "$NLOG" | head -1 | sed 's/^QA_SUMMARY row=upnext //')
+    if [[ "$up" == "Nothing coming up" ]]; then
+      expected_upnext="Nothing coming up"
+    else
+      up_time=$(printf '%s' "$up" | awk -F ' \| ' '{print $1}')
+      up_title=$(printf '%s' "$up" | awk -F ' \| ' '{print $2}')
+      expected_upnext="$up_time, $up_title"
+    fi
+    if grep -Fq "QA_A11Y surface=$name role=AXGroup label="$expected_upnext"" "$NLOG"; then
+      pass_check "$name: Up next line matches the drawn row ($expected_upnext)"
+    else
+      fail_check "$name: Up next line matches the drawn row ($expected_upnext)"
+    fi
+  fi
+
   case "$name" in
     quickadd-message)
       grep -Fq 'QA_SUMMARY row=quickadd field=Dentist at 25:00 message=' "$LOG" || fail "$name: quick add sample line or message missing"
+      if grep -Fq 'QA_A11Y surface=quickadd-message role=AXTextField label="Quick add event"' "$NLOG" && grep -Fq 'That time' "$NLOG"; then
+        pass_check "$name: quick add field label and inline message present"
+      else
+        fail_check "$name: quick add field label and inline message present"
+      fi
       ;;
     search)
       grep -Fq 'QA_SUMMARY selected_search=0' "$LOG" || fail "$name: no selected result"
       grep -Fq 'QA_SUMMARY row=search event ' "$LOG" || fail "$name: no search result rows"
+      if grep -Fq 'QA_A11Y surface=search role=AXTextField label="Search events"' "$NLOG" && grep -Eq '^QA_A11Y surface=search .*label="[^"]*Lunch with Priya[^"]*selected' "$NLOG"; then
+        pass_check "$name: search field label and selected result state present"
+      else
+        fail_check "$name: search field label and selected result state present"
+      fi
       ;;
     upnext-join)
       grep -Fq 'join=true' "$LOG" || fail "$name: Join button missing"
+      if [[ -n "${up_title:-}" ]] && grep -Fq "QA_A11Y surface=$name role=AXButton label="Join Google Meet meeting for $up_title"" "$NLOG"; then
+        pass_check "$name: Join button names its event"
+      else
+        fail_check "$name: Join button names its event"
+      fi
       ;;
     upnext-now)
       grep -Fq 'QA_SUMMARY row=upnext Now |' "$LOG" || fail "$name: Now state missing"
@@ -197,6 +267,16 @@ run_dump() {
     editor-repeat-alert)
       grep -Fq 'QA_SUMMARY row=Repeat | Every Week' "$LOG" || fail "$name: Every Week missing"
       grep -Fq 'QA_SUMMARY row=Alert | 10 Minutes Before' "$LOG" || fail "$name: 10 Minutes Before missing"
+      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXPopUpButton label="Repeat, Every Week"' "$NLOG"; then
+        pass_check "$name: Repeat popup reports Every Week"
+      else
+        fail_check "$name: Repeat popup reports Every Week"
+      fi
+      if grep -Fq 'QA_A11Y surface=editor-repeat-alert role=AXPopUpButton label="Alert, 10 Minutes Before"' "$NLOG"; then
+        pass_check "$name: Alert popup reports 10 Minutes Before"
+      else
+        fail_check "$name: Alert popup reports 10 Minutes Before"
+      fi
       ;;
     editor-custom)
       grep -Fq 'QA_SUMMARY row=Repeat | Custom (unchanged)' "$LOG" || fail "$name: custom Repeat missing"
