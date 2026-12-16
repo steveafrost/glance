@@ -86,6 +86,41 @@ guard opaque > 100, maxLum - minLum > 8 || colors.count > 2 else {
     FileHandle.standardError.write("PNG is blank\n".data(using: .utf8)!)
     exit(1)
 }
+let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "whole"
+if mode == "settings-body" {
+    let bx = 106, by = 260
+    let bw = w - bx * 2, bh = h - by - 76
+    guard bw > 0, bh > 0, let crop = img.cropping(to: CGRect(x: bx, y: by, width: bw, height: bh)),
+          let bctx = CGContext(data: nil, width: bw, height: bh, bitsPerComponent: 8,
+                               bytesPerRow: bw * 4, space: CGColorSpaceCreateDeviceRGB(),
+                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        FileHandle.standardError.write("settings body crop failed\n".data(using: .utf8)!)
+        exit(1)
+    }
+    bctx.draw(crop, in: CGRect(x: 0, y: 0, width: bw, height: bh))
+    guard let braw = bctx.data else { exit(1) }
+    let bpx = braw.bindMemory(to: UInt8.self, capacity: bw * bh * 4)
+    var bopaque = 0, bmin = 255, bmax = 0, bcolors = Set<Int>()
+    var bi = 0
+    while bi + 3 < bw * bh * 4 {
+        if Int(bpx[bi + 3]) > 16 {
+            bopaque += 1
+            let r = Int(bpx[bi]), g = Int(bpx[bi + 1]), b = Int(bpx[bi + 2])
+            let lum = (r + g + b) / 3
+            if lum < bmin { bmin = lum }
+            if lum > bmax { bmax = lum }
+            if bcolors.count < 64 { bcolors.insert((r >> 3) << 10 | (g >> 3) << 5 | (b >> 3)) }
+        }
+        bi += 4
+    }
+    let blum = bmax - bmin
+    guard bopaque > 1000, bcolors.count > 1, blum > 16 else {
+        FileHandle.standardError.write("settings body is blank or flat: \(bw)x\(bh) opaque=\(bopaque) colors=\(bcolors.count) lum=\(blum)\n".data(using: .utf8)!)
+        exit(1)
+    }
+    print("\(w)x\(h) opaque=\(opaque) body=\(bw)x\(bh) opaque=\(bopaque) colors=\(bcolors.count) lum=\(blum)")
+    exit(0)
+}
 print("\(w)x\(h) opaque=\(opaque)")
 SWIFT
 
@@ -109,6 +144,25 @@ fail_check() {
   exit 1
 }
 
+check_docs_settings_bodies() {
+  local f out bad=0
+  for f in docs/settings-general-latte.png docs/settings-general-mocha.png docs/settings-appearance-latte.png docs/settings-appearance-mocha.png docs/settings-calendars-latte.png docs/settings-calendars-mocha.png; do
+    if [[ ! -f "$f" ]]; then
+      echo "qa-render-check: CHECK FAIL docs $f missing" >&2
+      bad=1
+      continue
+    fi
+    if out=$("$WORK/check" "$f" settings-body 2>&1); then
+      pass_check "docs $f body has content ($out)"
+    else
+      echo "qa-render-check: CHECK FAIL docs $f body: $out" >&2
+      bad=1
+    fi
+  done
+  [[ $bad -eq 0 ]] || fail "checked-in docs settings images have blank or flat bodies"
+}
+
+check_docs_settings_bodies
 val() {
   sed -n "s/^QA_SUMMARY $1=//p" "$LOG" | head -1 | tr -d '\r'
 }
@@ -315,7 +369,7 @@ run_settings() {
   fi
   [[ -s "$png" ]] || fail "$name: PNG is empty"
   local checked
-  if ! checked=$("$WORK/check" "$png" 2>&1); then fail "$name: $checked"; fi
+  if ! checked=$("$WORK/check" "$png" settings-body 2>&1); then fail "$name: $checked"; fi
   grep -q '^QA_SUMMARY ' "$LOG" || fail "$name: no QA_SUMMARY in stdout"
   echo "--- $name ($checked) ---"
   grep '^QA_SUMMARY ' "$LOG"
@@ -427,7 +481,7 @@ run_settings_focus() {
   fi
   [[ -s "$png" ]] || fail "$name: PNG is empty"
   local checked
-  if ! checked=$("$WORK/check" "$png" 2>&1); then fail "$name: $checked"; fi
+  if ! checked=$("$WORK/check" "$png" settings-body 2>&1); then fail "$name: $checked"; fi
   grep -q '^QA_FOCUS ' "$LOG" || fail "$name: no QA_FOCUS in stdout"
   echo "--- $name ($checked) ---"
   grep '^QA_FOCUS ' "$LOG"
