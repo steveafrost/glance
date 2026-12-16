@@ -320,20 +320,20 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
     }
 
     private func updateAccessibilityLabels() {
-        titleField.setAccessibilityLabel("Title")
-        allDay.setAccessibilityLabel(allDay.isOn ? "All-day, on" : "All-day, off")
-        startPicker.setAccessibilityLabel("Starts")
-        endPicker.setAccessibilityLabel("Ends")
-        repeatPopup.setAccessibilityLabel("Repeat, " + (repeatPopup.titleOfSelectedItem ?? RepeatPreset.never.title))
-        alertPopup.setAccessibilityLabel("Alert, " + (alertPopup.titleOfSelectedItem ?? AlertPreset.none.title))
-        calendarPopup.setAccessibilityLabel("Calendar, " + (calendarPopup.titleOfSelectedItem ?? ""))
-        locationField.setAccessibilityLabel("Location")
-        urlField.setAccessibilityLabel("URL")
+        setControlAccessibilityLabel(titleField, "Title")
+        setControlAccessibilityLabel(allDay, allDay.isOn ? "All-day, on" : "All-day, off")
+        setControlAccessibilityLabel(startPicker, "Starts")
+        setControlAccessibilityLabel(endPicker, "Ends")
+        setControlAccessibilityLabel(repeatPopup, "Repeat, " + (repeatPopup.titleOfSelectedItem ?? RepeatPreset.never.title))
+        setControlAccessibilityLabel(alertPopup, "Alert, " + (alertPopup.titleOfSelectedItem ?? AlertPreset.none.title))
+        setControlAccessibilityLabel(calendarPopup, "Calendar, " + (calendarPopup.titleOfSelectedItem ?? ""))
+        setControlAccessibilityLabel(locationField, "Location")
+        setControlAccessibilityLabel(urlField, "URL")
         notesView.setAccessibilityLabel("Notes")
-        saveButton.setAccessibilityLabel("Save")
-        cancelButton.setAccessibilityLabel(cancelButton.title)
-        deleteButton.setAccessibilityLabel("Delete")
-        errorLabel.setAccessibilityLabel(errorLabel.stringValue.isEmpty ? "Message" : errorLabel.stringValue)
+        setControlAccessibilityLabel(saveButton, "Save")
+        setControlAccessibilityLabel(cancelButton, cancelButton.title)
+        setControlAccessibilityLabel(deleteButton, "Delete")
+        setControlAccessibilityLabel(errorLabel, errorLabel.stringValue.isEmpty ? "Message" : errorLabel.stringValue)
     }
 
     private func collect() -> EventDraft {
