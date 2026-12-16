@@ -78,6 +78,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+    var currentTabName: String { state.tab.rawValue }
+
     func show() {
         state.reload()
         NSApp.activate()
