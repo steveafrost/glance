@@ -191,13 +191,17 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self else { return }
                 // Keys go to the key window (the editor when it is open).
-                let target = NSApp.keyWindow ?? self.window
+                let target = NSApp.keyWindow ?? self.settings?.window ?? self.window
                 guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
                                                           windowNumber: target.windowNumber, context: nil, characters: chars,
                                                           charactersIgnoringModifiers: flags.contains(.shift) ? chars.uppercased() : chars,
                                                           isARepeat: false, keyCode: code) else { return }
                 log.notice("qa key \(String(token), privacy: .public)")
-                target.sendEvent(e)
+                if key == "tab" {
+                    NSApp.postEvent(e, atStart: false)
+                } else {
+                    target.sendEvent(e)
+                }
                 log.notice("qa state month=\(self.month.description, privacy: .public) selected=\(self.selected.description, privacy: .public) visible=\(self.window.isVisible) editor=\(self.editorShown) settings=\(self.settings?.window?.isVisible == true)")
             }
             delay += 0.4
