@@ -46,7 +46,7 @@ final class CalendarModel {
         if args.contains("--qa-demo-data") {
             // QA: invented calendars and events, no EventKit and no permission.
             qaDemoData = true
-            calendars = DemoData.calendars
+            calendars = args.contains("--qa-two-accounts") ? DemoData.twoAccountCalendars : DemoData.calendars
             access = .granted
             onChange?()
             fetchMissing()
