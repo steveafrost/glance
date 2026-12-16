@@ -808,7 +808,7 @@ run_popover_save() {
   key_check create-store '|count=17|' 'editor save: store gains one record'
   key_check create-store 'id=demo-qa-1|title=Standup|start=2026-03-09 09:00|end=2026-03-09 10:00|repeat=daily|alert=none|calendar=Work' 'editor save: stored record has id, title, dates, repeat, alert and calendar'
   run_popover_save_case edit
-  key_check search-typed '|matches=1|selected_title=Dentist|' 'editor save edit: search finds Dentist'
+  key_check search-typed '|matches=1|selected=0|selected_title=Dentist|' 'editor save edit: search finds Dentist'
   key_check editor-opened '|title=Dentist|start=2026-03-06 15:00|end=2026-03-06 15:45|repeat=Never|alert=None|calendar=Personal|' 'editor save edit: editor opens the demo Dentist event'
   key_check title-typed '|title=Dentist edited|' 'editor save edit: typing replaces the title'
   key_check edit-saved '|editor=0|' 'editor save edit: Save closes the editor'
