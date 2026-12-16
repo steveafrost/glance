@@ -1,4 +1,5 @@
 import AppKit
+import GlanceCore
 
 /// One-line quick-add field with an inline message line, placed above the agenda.
 @MainActor
@@ -25,7 +26,8 @@ final class QuickAddBar: NSView {
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.toolTip = "Type an event, then press Return. Example: Dentist Fri 14:00"
-        field.setAccessibilityLabel("Quick add")
+        field.setAccessibilityLabel(AccessibilityText.quickAddLabel)
+        field.setAccessibilityHelp(AccessibilityText.quickAddHelp)
         fieldBox.translatesAutoresizingMaskIntoConstraints = true
         messageLabel.font = .systemFont(ofSize: 11)
         messageLabel.lineBreakMode = .byTruncatingTail
@@ -56,6 +58,7 @@ final class QuickAddBar: NSView {
         messageLabel.isHidden = false
         needsLayout = true
         if wasHidden { onHeightChange?() }
+        announceAccessibility(text)
     }
 
     func clearMessage() {

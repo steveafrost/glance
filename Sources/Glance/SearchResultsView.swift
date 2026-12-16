@@ -12,6 +12,7 @@ final class SearchResultsView: NSScrollView, NSTableViewDataSource, NSTableViewD
     private let table = SearchTableView()
     private var rows: [Row] = []
     private var selectedIndex: Int?
+    private var countMessage = ""
     private var colors: ThemeColors?
     private var calendar = Calendar.autoupdatingCurrent
     var onOpen: ((EventSnapshot) -> Void)?
@@ -53,6 +54,14 @@ final class SearchResultsView: NSScrollView, NSTableViewDataSource, NSTableViewD
     func set(events: [EventSnapshot], totalCount: Int, selectedIndex: Int?, message: String?, calendar: Calendar) {
         self.calendar = calendar
         self.selectedIndex = selectedIndex
+        let newCountMessage: String
+        if let message {
+            newCountMessage = message
+        } else {
+            newCountMessage = AccessibilityText.searchCount(totalCount: totalCount, hasMore: totalCount > events.count)
+        }
+        self.countMessage = newCountMessage
+        table.setAccessibilityLabel(newCountMessage.isEmpty ? "Search results" : "Search results. \(newCountMessage)")
         var newRows: [Row] = []
         if let message {
             newRows.append(.message(message))
@@ -107,7 +116,9 @@ final class SearchResultsView: NSScrollView, NSTableViewDataSource, NSTableViewD
         switch rows[row] {
         case .event(let e, let day):
             let v = tableView.makeView(withIdentifier: SearchResultCell.id, owner: nil) as? SearchResultCell ?? SearchResultCell()
-            v.configure(event: e, day: day, calendar: calendar, colors: colors, isSelected: row == selectedIndex)
+            v.onOpen = { [weak self] in self?.onOpen?(e) }
+            v.configure(event: e, day: day, calendar: calendar, colors: colors,
+                        countMessage: countMessage, isSelected: row == selectedIndex)
             return v
         case .message(let text):
             let v = tableView.makeView(withIdentifier: SearchMessageCell.id, owner: nil) as? SearchMessageCell ?? SearchMessageCell()
@@ -163,6 +174,7 @@ final class SearchResultCell: NSTableCellView {
     private let title = NSTextField(labelWithString: "")
     private var colors: ThemeColors?
     private var isSelectedRow = false
+    var onOpen: (() -> Void)?
 
     init() {
         super.init(frame: .zero)
@@ -175,11 +187,15 @@ final class SearchResultCell: NSTableCellView {
         title.font = .systemFont(ofSize: 13, weight: .medium)
         title.lineBreakMode = .byTruncatingTail
         [dot, detail, title].forEach(addSubview)
+        [dot, detail, title].forEach { $0.setAccessibilityElement(false) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func configure(event: EventSnapshot, day: DayKey, calendar: Calendar, colors: ThemeColors, isSelected: Bool) {
+    func configure(event: EventSnapshot, day: DayKey, calendar: Calendar, colors: ThemeColors,
+                   countMessage: String, isSelected: Bool) {
         self.colors = colors
         isSelectedRow = isSelected
         dot.layer?.backgroundColor = NSColor(rgba: event.color).cgColor
@@ -195,7 +211,14 @@ final class SearchResultCell: NSTableCellView {
         title.stringValue = event.title
         title.textColor = colors.primaryText
         title.toolTip = event.title
+        setAccessibilityLabel(AccessibilityText.searchResult(event: event, calendar: calendar, locale: .autoupdatingCurrent, countMessage: countMessage, isSelected: isSelected))
+        setAccessibilitySelected(isSelected)
         needsDisplay = true
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onOpen?()
+        return true
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -224,6 +247,7 @@ final class SearchMessageCell: NSTableCellView {
         identifier = Self.id
         label.font = .systemFont(ofSize: 12)
         label.lineBreakMode = .byTruncatingTail
+        label.setAccessibilityElement(false)
         addSubview(label)
     }
 
@@ -232,6 +256,9 @@ final class SearchMessageCell: NSTableCellView {
     func configure(text: String, colors: ThemeColors) {
         label.stringValue = text
         label.textColor = colors.otherMonthText
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel(text)
     }
 
     override func layout() {

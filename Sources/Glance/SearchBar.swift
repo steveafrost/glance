@@ -1,4 +1,5 @@
 import AppKit
+import GlanceCore
 
 /// One-line search field shown in the quick-add slot while search is open.
 @MainActor
@@ -21,7 +22,8 @@ final class SearchBar: NSView {
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.toolTip = "Search all calendars, one year back and forward"
-        field.setAccessibilityLabel("Search events")
+        field.setAccessibilityLabel(AccessibilityText.searchLabel)
+        field.setAccessibilityHelp(AccessibilityText.searchHelp)
         fieldBox.translatesAutoresizingMaskIntoConstraints = true
         addSubview(fieldBox)
     }

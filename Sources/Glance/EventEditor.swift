@@ -75,6 +75,7 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         allDay.colors = c
         allDay.target = self
         allDay.action = #selector(allDayChanged)
+        allDay.setAccessibilityRole(.checkBox)
 
         for p in [startPicker, endPicker] {
             p.datePickerStyle = .textField
@@ -101,6 +102,8 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
             popup.focusRingType = .none
             popup.font = .systemFont(ofSize: 13)
             popup.contentTintColor = c.primaryText
+            popup.target = self
+            popup.action = #selector(choiceChanged(_:))
         }
 
         notesView.string = draft.notes
@@ -190,6 +193,7 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         buttons.widthAnchor.constraint(equalTo: grid.widthAnchor).isActive = true
         stack.appearance = c.isDark ? NSAppearance(named: .darkAqua) : NSAppearance(named: .aqua)
         view = stack
+        updateAccessibilityLabels()
     }
 
     /// Line the Notes label up with the first line of text in its box.
@@ -211,6 +215,7 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
                 MainActor.assumeIsolated { self?.updateFocus(window.firstResponder) }
             }
         }
+        updateAccessibilityLabels()
         if editable { view.window?.makeFirstResponder(titleField) }
     }
 
@@ -295,7 +300,7 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         endPicker.datePickerElements = elements
     }
 
-    @objc private func allDayChanged() { updatePickerElements() }
+    @objc private func allDayChanged() { updatePickerElements(); updateAccessibilityLabels() }
 
     @objc private func datesChanged(_ sender: NSDatePicker) {
         // Moving the start keeps the duration, like Calendar.app.
@@ -308,6 +313,27 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
             draft.end = endPicker.dateValue
         }
         hideError()
+    }
+
+    @objc private func choiceChanged(_ sender: NSPopUpButton) {
+        updateAccessibilityLabels()
+    }
+
+    private func updateAccessibilityLabels() {
+        titleField.setAccessibilityLabel("Title")
+        allDay.setAccessibilityLabel(allDay.isOn ? "All-day, on" : "All-day, off")
+        startPicker.setAccessibilityLabel("Starts")
+        endPicker.setAccessibilityLabel("Ends")
+        repeatPopup.setAccessibilityLabel("Repeat, " + (repeatPopup.titleOfSelectedItem ?? RepeatPreset.never.title))
+        alertPopup.setAccessibilityLabel("Alert, " + (alertPopup.titleOfSelectedItem ?? AlertPreset.none.title))
+        calendarPopup.setAccessibilityLabel("Calendar, " + (calendarPopup.titleOfSelectedItem ?? ""))
+        locationField.setAccessibilityLabel("Location")
+        urlField.setAccessibilityLabel("URL")
+        notesView.setAccessibilityLabel("Notes")
+        saveButton.setAccessibilityLabel("Save")
+        cancelButton.setAccessibilityLabel(cancelButton.title)
+        deleteButton.setAccessibilityLabel("Delete")
+        errorLabel.setAccessibilityLabel(errorLabel.stringValue.isEmpty ? "Message" : errorLabel.stringValue)
     }
 
     private func collect() -> EventDraft {
