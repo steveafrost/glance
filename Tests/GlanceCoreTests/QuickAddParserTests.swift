@@ -156,4 +156,85 @@ final class QuickAddParserTests: XCTestCase {
         XCTAssertEqual(dates.start, date(2026, 12, 20, 0, 0))
         XCTAssertEqual(dates.end, date(2026, 12, 21, 0, 0))
     }
+    func testRepeatWordsCaseInsensitive() throws {
+        let cases: [(String, RepeatPreset)] = [
+            ("every day", .daily), ("DAILY", .daily),
+            ("every week", .weekly), ("Weekly", .weekly),
+            ("every month", .monthly), ("monthly", .monthly),
+            ("every year", .yearly), ("yearly", .yearly), ("annually", .yearly),
+        ]
+        for (word, preset) in cases {
+            let r = try parse("Team sync \(word)")
+            XCTAssertEqual(r.title, "Team sync", word)
+            XCTAssertEqual(r.repeatPreset, preset, word)
+        }
+    }
+
+    func testRepeatWordWithDayAndTime() throws {
+        let r = try parse("Dentist Fri 14:00 every week")
+        XCTAssertEqual(r.title, "Dentist")
+        XCTAssertEqual(r.start, date(2026, 12, 18, 14, 0))
+        XCTAssertEqual(r.end, date(2026, 12, 18, 15, 0))
+        XCTAssertEqual(r.repeatPreset, .weekly)
+    }
+
+    func testRepeatOnlyLineNeedsTitle() throws {
+        assertThrows("every day", .emptyTitle)
+        assertThrows("weekly", .emptyTitle)
+    }
+
+    func testUnsupportedRepeatPhrases() throws {
+        assertThrows("Dentist every Monday", .unsupportedRepeat)
+        assertThrows("Dentist weekdays", .unsupportedRepeat)
+        assertThrows("Dentist every 2 weeks", .unsupportedRepeat)
+        assertThrows("Dentist every other week", .unsupportedRepeat)
+    }
+
+    func testNoonAndMidnight() throws {
+        let a = try parse("Lunch noon")
+        XCTAssertEqual(a.title, "Lunch")
+        XCTAssertEqual(a.start, date(2026, 12, 20, 12, 0))
+        XCTAssertEqual(a.end, date(2026, 12, 20, 13, 0))
+        let b = try parse("Late shift midnight")
+        XCTAssertEqual(b.title, "Late shift")
+        XCTAssertEqual(b.start, date(2026, 12, 20, 0, 0))
+        XCTAssertEqual(b.end, date(2026, 12, 20, 1, 0))
+    }
+
+    func testRelativeMinutesNames() throws {
+        let now = date(2026, 12, 15, 10, 0, 45)
+        let a = try parse("Call in 30 minutes", now: now)
+        XCTAssertEqual(a.title, "Call")
+        XCTAssertEqual(a.start, date(2026, 12, 15, 10, 30))
+        XCTAssertEqual(a.end, date(2026, 12, 15, 11, 30))
+        let b = try parse("Call in 30 min", now: now)
+        XCTAssertEqual(b.start, date(2026, 12, 15, 10, 30))
+        let c = try parse("Call in 1 hour", now: now)
+        XCTAssertEqual(c.start, date(2026, 12, 15, 11, 0))
+        let d = try parse("Call in 2 h", now: now)
+        XCTAssertEqual(d.start, date(2026, 12, 15, 12, 0))
+    }
+
+    func testRelativeHoursCrossMidnight() throws {
+        let r = try parse("Deploy in 2 hours", now: date(2026, 12, 15, 23, 30))
+        XCTAssertEqual(r.title, "Deploy")
+        XCTAssertEqual(r.start, date(2026, 12, 16, 1, 30))
+        XCTAssertEqual(r.end, date(2026, 12, 16, 2, 30))
+    }
+
+    func testRelativeConflictsWithDayOrTime() throws {
+        assertThrows("Dentist in 30 minutes 14:00", .relativeConflict)
+        assertThrows("Dentist tomorrow in 30 minutes", .relativeConflict)
+        assertThrows("Dentist in 2 hours Fri", .relativeConflict)
+    }
+
+    func testAllDayRepeatingLine() throws {
+        let r = try parse("Team offsite all day every day")
+        XCTAssertEqual(r.title, "Team offsite")
+        XCTAssertTrue(r.isAllDay)
+        XCTAssertEqual(r.start, date(2026, 12, 20, 0, 0))
+        XCTAssertEqual(r.end, date(2026, 12, 20, 23, 59, 59))
+        XCTAssertEqual(r.repeatPreset, .daily)
+    }
+
 }

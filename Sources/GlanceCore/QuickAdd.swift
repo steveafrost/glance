@@ -6,12 +6,14 @@ public struct QuickAddResult: Equatable, Sendable {
     public let isAllDay: Bool
     public let start: Date
     public let end: Date
+    public let repeatPreset: RepeatPreset
 
-    public init(title: String, isAllDay: Bool, start: Date, end: Date) {
+    public init(title: String, isAllDay: Bool, start: Date, end: Date, repeatPreset: RepeatPreset = .never) {
         self.title = title
         self.isAllDay = isAllDay
         self.start = start
         self.end = end
+        self.repeatPreset = repeatPreset
     }
 }
 
@@ -26,6 +28,9 @@ public enum QuickAddError: Error, Equatable, LocalizedError {
     case multipleDays
     case multipleTimes
     case invalidDuration
+    case unsupportedRepeat
+    case relativeConflict
+    case invalidRelativeTime
 
     public var errorDescription: String? {
         switch self {
@@ -38,6 +43,9 @@ public enum QuickAddError: Error, Equatable, LocalizedError {
         case .multipleDays: "Use one day."
         case .multipleTimes: "Use one time or a start-end range."
         case .invalidDuration: "Use a positive duration."
+        case .unsupportedRepeat: "That repeat isn’t supported."
+        case .relativeConflict: "Use in N minutes alone, not with a day or clock time."
+        case .invalidRelativeTime: "Use a positive number of minutes or hours."
         }
     }
 }
@@ -67,6 +75,8 @@ public enum QuickAddParser {
         var startMinutes: Int?
         var endMinutes: Int?
         var durationMinutes: Double?
+        var repeatPreset: RepeatPreset = .never
+        var relativeMinutes: Int?
 
         func consumePreposition(_ word: String, before index: Int) {
             var j = index - 1
@@ -74,8 +84,42 @@ public enum QuickAddParser {
             if j >= 0, !tokens[j].consumed, tokens[j].clean == word { tokens[j].consumed = true }
         }
 
-        // 1. Day words.
+        // 1. Repeat words.
         var i = 0
+        while i < tokens.count {
+            if tokens[i].consumed { i += 1; continue }
+            let c = tokens[i].clean
+            var preset: RepeatPreset?
+            var used = 0
+            switch c {
+            case "daily": preset = .daily; used = 1
+            case "weekly": preset = .weekly; used = 1
+            case "monthly": preset = .monthly; used = 1
+            case "yearly", "annually": preset = .yearly; used = 1
+            case "weekdays", "weekday": throw QuickAddError.unsupportedRepeat
+            case "every":
+                guard i + 1 < tokens.count, !tokens[i + 1].consumed else { throw QuickAddError.unsupportedRepeat }
+                switch tokens[i + 1].clean {
+                case "day": preset = .daily; used = 2
+                case "week": preset = .weekly; used = 2
+                case "month": preset = .monthly; used = 2
+                case "year": preset = .yearly; used = 2
+                default: throw QuickAddError.unsupportedRepeat
+                }
+            default: break
+            }
+            if let preset {
+                if repeatPreset != .never { throw QuickAddError.unsupportedRepeat }
+                repeatPreset = preset
+                for k in 0..<used { tokens[i + k].consumed = true }
+                i += used
+                continue
+            }
+            i += 1
+        }
+
+        // 2. Day words.
+        i = 0
         while i < tokens.count {
             if tokens[i].consumed { i += 1; continue }
             let c = tokens[i].clean
@@ -119,7 +163,43 @@ public enum QuickAddParser {
             i += 1
         }
 
-        // 3. Durations: for 30 minutes, for 30m, for 1h.
+        // 3. Relative times: in 30 minutes, in 2 hours.
+        i = 0
+        while i < tokens.count {
+            if tokens[i].consumed || tokens[i].clean != "in" { i += 1; continue }
+            var value: Int?
+            var used = 0
+            if i + 2 < tokens.count, !tokens[i + 1].consumed, !tokens[i + 2].consumed {
+                let first = tokens[i + 1].clean
+                if first.allSatisfy({ $0.isNumber || $0 == "." }), let number = Double(first),
+                   let multiplier = Self.unitMinutes(tokens[i + 2].clean) {
+                    guard number > 0, number.rounded() == number else { throw QuickAddError.invalidRelativeTime }
+                    let minutes = number * multiplier
+                    guard minutes >= 1, minutes.rounded() == minutes else { throw QuickAddError.invalidRelativeTime }
+                    value = Int(minutes)
+                    used = 3
+                }
+            }
+            if value == nil, i + 1 < tokens.count, !tokens[i + 1].consumed,
+               let (number, unit) = Self.splitNumberUnit(tokens[i + 1].clean),
+               let multiplier = Self.unitMinutes(unit) {
+                guard number > 0, number.rounded() == number else { throw QuickAddError.invalidRelativeTime }
+                let minutes = number * multiplier
+                guard minutes >= 1, minutes.rounded() == minutes else { throw QuickAddError.invalidRelativeTime }
+                value = Int(minutes)
+                used = 2
+            }
+            if let value {
+                if relativeMinutes != nil { throw QuickAddError.relativeConflict }
+                relativeMinutes = value
+                for k in 0..<used { tokens[i + k].consumed = true }
+                i += used
+                continue
+            }
+            i += 1
+        }
+
+        // 4. Durations: for 30 minutes, for 30m, for 1h.
         i = 0
         while i < tokens.count {
             if tokens[i].consumed || tokens[i].clean != "for" { i += 1; continue }
@@ -206,12 +286,15 @@ public enum QuickAddParser {
             i += 1
         }
 
-        // 5. Validation and result.
-        if allDayWord && (startMinutes != nil || endMinutes != nil || durationMinutes != nil) {
+        // Validation and result.
+        if allDayWord && (startMinutes != nil || endMinutes != nil || durationMinutes != nil || relativeMinutes != nil) {
             throw QuickAddError.allDayWithTime
         }
+        if relativeMinutes != nil && (chosenDay != nil || startMinutes != nil || endMinutes != nil) {
+            throw QuickAddError.relativeConflict
+        }
         if endMinutes != nil && durationMinutes != nil { throw QuickAddError.multipleEnds }
-        if durationMinutes != nil && startMinutes == nil { throw QuickAddError.durationWithoutStart }
+        if durationMinutes != nil && startMinutes == nil && relativeMinutes == nil { throw QuickAddError.durationWithoutStart }
 
         let title = tokens.filter { !$0.consumed }.map(\.text).joined(separator: " ")
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-–—,;:")))
@@ -226,11 +309,19 @@ public enum QuickAddParser {
             return calendar.date(from: comps) ?? dayStart.addingTimeInterval(Double(minutes * 60))
         }
 
+        if let relativeMinutes {
+            let raw = now.addingTimeInterval(Double(relativeMinutes) * 60)
+            let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: raw)
+            let start = calendar.date(from: comps) ?? raw
+            let end = durationMinutes.map { start.addingTimeInterval($0 * 60) } ?? start.addingTimeInterval(3_600)
+            return QuickAddResult(title: title, isAllDay: false, start: start, end: end, repeatPreset: repeatPreset)
+        }
+
         guard let startMinutes else {
             let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart)
                 ?? dayStart.addingTimeInterval(86_400)
             return QuickAddResult(title: title, isAllDay: true, start: dayStart,
-                                  end: nextDay.addingTimeInterval(-1))
+                                  end: nextDay.addingTimeInterval(-1), repeatPreset: repeatPreset)
         }
 
         let start = timeOnDay(startMinutes)
@@ -243,7 +334,7 @@ public enum QuickAddParser {
         } else {
             end = start.addingTimeInterval(3_600)
         }
-        return QuickAddResult(title: title, isAllDay: false, start: start, end: end)
+        return QuickAddResult(title: title, isAllDay: false, start: start, end: end, repeatPreset: repeatPreset)
     }
 
     // MARK: Lexing helpers
@@ -268,6 +359,8 @@ public enum QuickAddParser {
     }
 
     private static func parseTime(_ clean: String) -> TimeParse {
+        if clean == "noon" { return .valid(12 * 60) }
+        if clean == "midnight" { return .valid(0) }
         if clean.contains(":") {
             let parts = clean.split(separator: ":", omittingEmptySubsequences: false)
             guard parts.count == 2 else { return .none }
