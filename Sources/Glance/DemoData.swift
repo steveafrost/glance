@@ -9,6 +9,11 @@ enum DemoData {
     /// Stable identifiers so a selection saved against demo data keeps working.
     static let workID = "demo-work"
     static let personalID = "demo-personal"
+    /// QA only (`--qa-two-accounts`): two accounts with the same calendar title, distinct IDs.
+    static let twoAccountCalendars: [CalendarInfo] = [
+        CalendarInfo(id: "demo-acme-work", title: "Work", sourceTitle: "Acme", color: RGBA(hex: 0x1E66F5), allowsModifications: true),
+        CalendarInfo(id: "demo-studio-work", title: "Work", sourceTitle: "Studio", color: RGBA(hex: 0x40A02B), allowsModifications: true),
+    ]
 
     /// Writable, so Settings shows the same rows a user sees. Demo events are
     /// still read-only (`isEditable: false`), and saving one fails harmlessly in

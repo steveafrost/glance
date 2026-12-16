@@ -107,7 +107,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     var currentTabName: String { state.tab.rawValue }
 
     private func focusDidChange(_ focus: SettingsFocus?) {
-        DispatchQueue.main.async { [weak self] in self?.applyAccessibilityFocus(focus) }
+        if Thread.isMainThread {
+            applyAccessibilityFocus(focus)
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.applyAccessibilityFocus(focus) }
+        }
     }
 
     private func applyAccessibilityFocus(_ focus: SettingsFocus?) {
@@ -150,10 +154,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
             case .showWeekNumbers: return label == AccessibilityText.settingsShowWeekNumbers
             case .showEventDots: return label == AccessibilityText.settingsShowEventDots
             case .openPrivacySettings: return label == "Open Privacy Settings"
-            case .showAll:
-                return role == "AXButton" && (label == "Hide all" || label == "Show all")
+            case .showAll(let group):
+                return role == "AXButton" && (obj.accessibilityIdentifier?() ?? "") == "glance.showAll." + group
             case .calendar(let id):
-                return label == state.groups.flatMap { $0.calendars }.first { $0.id == id }?.title
+                return (obj.accessibilityIdentifier?() ?? "") == "glance.calendar." + id
             }
         }
         var seen = Set<ObjectIdentifier>()
@@ -207,13 +211,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     func qaFocusName() -> String { state.currentFocusName }
 
     func qaKeyboardSnapshot(stage: String) -> String {
-        applyAccessibilityFocus(state.focus)
+        if state.focus != nil {
+            let deadline = Date().addingTimeInterval(0.6)
+            while Date() < deadline {
+                if let focus = state.focus, let element = accessibilityElement(for: focus),
+                   element.isAccessibilityFocused?() == true { break }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+        }
         var role = "none"
         var label = ""
+        var identifier = ""
         var focused = false
         if let focus = state.focus, let element = accessibilityElement(for: focus) {
             role = (element.accessibilityRole?() ?? NSAccessibility.Role(rawValue: "")).rawValue
             label = element.accessibilityLabel?() ?? ""
+            identifier = element.accessibilityIdentifier?() ?? ""
             focused = element.isAccessibilityFocused?() ?? false
         }
         let responder = window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
@@ -225,7 +238,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
             + "|ax_role=" + role
             + "|ax_label=" + label
             + "|ax_focused=" + (focused ? "1" : "0")
+            + "|ax_id=" + identifier
             + "|" + state.keyboardPreferences
+            + "|selected_ids=" + state.keyboardSelectedIDs
     }
 
     private func labelStandardButtons() {
@@ -545,6 +560,11 @@ final class SettingsState: ObservableObject {
             + " theme=" + prefs.theme.rawValue
     }
 
+    var keyboardSelectedIDs: String {
+        let ids = selected.sorted()
+        return ids.isEmpty ? "none" : ids.joined(separator: ",")
+    }
+
     private func focusLabel(_ f: SettingsFocus) -> String {
         switch f {
         case .tab(let raw): return raw.capitalized
@@ -568,7 +588,12 @@ final class SettingsState: ObservableObject {
         case .showEventDots: return AccessibilityText.settingsShowEventDots
         case .openPrivacySettings: return "Open Privacy Settings"
         case .showAll(let group): return "Show or hide all for " + group
-        case .calendar(let id): return groups.flatMap { $0.calendars }.first { $0.id == id }?.title ?? id
+        case .calendar(let id):
+            if let group = groups.first(where: { $0.calendars.contains { $0.id == id } }),
+               let cal = group.calendars.first(where: { $0.id == id }) {
+                return cal.title + ", " + group.title
+            }
+            return "Calendar"
         }
     }
 
@@ -979,7 +1004,11 @@ private struct CalendarSettings: View {
                         Text(group.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.overlay0)
                             .accessibilityAddTraits(.isHeader)
                         Spacer()
-                        AccentLink(title: allShown ? "Hide all" : "Show all") { state.setAll(ids, on: !allShown) }
+                        AccentLink(title: allShown ? "Hide all" : "Show all",
+                                   identifier: "glance.showAll." + group.title,
+                                   label: (allShown ? "Hide all" : "Show all") + " in " + group.title) {
+                            state.setAll(ids, on: !allShown)
+                        }
                             .settingsFocusRing(.showAll(group.title), radius: 4)
                     }
                     .padding(.horizontal, 12)
@@ -996,7 +1025,8 @@ private struct CalendarSettings: View {
                                 Spacer(minLength: 8)
                                 ThemedSwitch(isOn: Binding(get: { state.selected.contains(cal.id) },
                                                            set: { state.setCalendar(cal.id, on: $0) }),
-                                             label: cal.title)
+                                             label: cal.title + ", " + group.title,
+                                             identifier: "glance.calendar." + cal.id)
                                     .settingsFocusRing(.calendar(cal.id), radius: 10)
                             }
                             .padding(.horizontal, 12)
