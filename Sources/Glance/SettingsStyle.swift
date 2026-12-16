@@ -46,7 +46,7 @@ struct SettingsSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
-                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.overlay0).padding(.leading, 12)
+                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.overlay0).padding(.leading, 12).accessibilityAddTraits(.isHeader)
             }
             SettingsCard { content }
         }
