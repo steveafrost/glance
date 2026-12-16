@@ -261,11 +261,11 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                    title: "Existing custom rule", surface: "editor-custom")
             })
         case "popover-save-create":
-            return (delay: 0.5, run: { [weak self] in self?.runPopoverSaveCreateQA() })
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverSaveCreateQA() } })
         case "popover-save-edit":
-            return (delay: 0.5, run: { [weak self] in self?.runPopoverSaveEditQA() })
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverSaveEditQA() } })
         case "popover-save-delete":
-            return (delay: 0.5, run: { [weak self] in self?.runPopoverSaveDeleteQA() })
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverSaveDeleteQA() } })
         case "settings-keyboard-test":
             return (delay: 0.5, run: { [weak self] in self?.runSettingsKeyboardQA() })
         case "settings-calendar-keyboard-test":
@@ -320,7 +320,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         RunLoop.current.run(until: Date().addingTimeInterval(0.03))
     }
 
-    private func qaPostPopoverKey(_ keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = []) {
+    private func qaPostPopoverKey(_ keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = []) async {
         let target: NSWindow = NSApp.keyWindow ?? window
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                            timestamp: ProcessInfo.processInfo.systemUptime,
@@ -332,7 +332,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                                         inMode: .default, dequeue: true) {
             NSApp.sendEvent(queued)
         }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.04))
+        try? await Task.sleep(nanoseconds: 60_000_000)
     }
 
     private func qaPostPopoverReturnAfter(_ delay: TimeInterval) {
@@ -348,22 +348,22 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
     }
 
-    private func qaTypePopoverText(_ text: String) {
+    private func qaTypePopoverText(_ text: String) async {
         for ch in text {
             if ch == " " {
-                qaPostPopoverKey(49, characters: " ")
+                await qaPostPopoverKey(49, characters: " ")
             } else {
-                qaPostPopoverKey(0, characters: String(ch), modifiers: ch.isUppercase ? [.shift] : [])
+                await qaPostPopoverKey(0, characters: String(ch), modifiers: ch.isUppercase ? [.shift] : [])
             }
         }
     }
 
-    private func qaWaitPopover(_ condition: () -> Bool, attempts: Int = 100) {
+    private func qaWaitPopover(_ condition: () -> Bool, attempts: Int = 100) async {
         for _ in 0..<attempts {
             if condition() { break }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            try? await Task.sleep(nanoseconds: 50_000_000)
         }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        try? await Task.sleep(nanoseconds: 150_000_000)
     }
 
     private func qaPopoverFocusName() -> String {
@@ -421,62 +421,62 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         qaWriteSummary("QA_KEY|stage=\(stage)|count=\(lines.count)|records=\(lines.joined(separator: ";"))")
     }
 
-    private func runPopoverSaveCreateQA() {
+    private func runPopoverSaveCreateQA() async {
         guard window.isVisible else { qaWriteSummary("QA_KEY|stage=error|error=no popover"); return }
         func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
         let beforeGrid = content.grid.model.eventCounts[selected] ?? 0
         log("initial")
-        qaPostPopoverKey(48, characters: "\t")
-        qaPostPopoverKey(48, characters: "\t")
-        qaPostPopoverKey(48, characters: "\t")
+        await qaPostPopoverKey(48, characters: "\t")
+        await qaPostPopoverKey(48, characters: "\t")
+        await qaPostPopoverKey(48, characters: "\t")
         log("quickadd-focus")
-        qaTypePopoverText("Standup every day 9:00"); log("quickadd-typed")
-        qaPostPopoverKey(36, characters: "\r")
-        qaWaitPopover { self.editorShown }
+        await qaTypePopoverText("Standup every day 9:00"); log("quickadd-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
         log("editor-opened")
-        qaPostPopoverKey(36, characters: "\r")
-        qaWaitPopover { !self.editorShown && (self.content.grid.model.eventCounts[self.selected] ?? 0) == beforeGrid + 1 }
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { !self.editorShown && (self.content.grid.model.eventCounts[self.selected] ?? 0) == beforeGrid + 1 }
         log("create-saved")
         qaLogStore("create-store")
         log("final")
     }
 
-    private func runPopoverSaveEditQA() {
+    private func runPopoverSaveEditQA() async {
         guard window.isVisible else { qaWriteSummary("QA_KEY|stage=error|error=no popover"); return }
         func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
         log("initial")
-        qaPostPopoverKey(3, characters: "f", modifiers: [.command])
-        qaWaitPopover { self.searchOpen }
-        qaTypePopoverText("Dentist")
-        qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
+        await qaTypePopoverText("Dentist")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
         log("search-typed")
-        qaPostPopoverKey(36, characters: "\r")
-        qaWaitPopover { self.editorShown }
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
         log("editor-opened")
-        qaPostPopoverKey(0, characters: "a", modifiers: [.command])
-        qaTypePopoverText("Dentist edited"); log("title-typed")
-        qaPostPopoverKey(36, characters: "\r")
-        qaWaitPopover { !self.editorShown && self.qaAgendaTitles().contains("Dentist edited") }
+        await qaPostPopoverKey(0, characters: "a", modifiers: [.command])
+        await qaTypePopoverText("Dentist edited"); log("title-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { !self.editorShown && self.qaAgendaTitles().contains("Dentist edited") }
         log("edit-saved")
         qaLogStore("edit-store")
         log("final")
     }
 
-    private func runPopoverSaveDeleteQA() {
+    private func runPopoverSaveDeleteQA() async {
         guard window.isVisible else { qaWriteSummary("QA_KEY|stage=error|error=no popover"); return }
         func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
         log("initial")
-        qaPostPopoverKey(3, characters: "f", modifiers: [.command])
-        qaWaitPopover { self.searchOpen }
-        qaTypePopoverText("Dentist")
-        qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
-        qaPostPopoverKey(36, characters: "\r")
-        qaWaitPopover { self.editorShown }
+        await qaPostPopoverKey(3, characters: "f", modifiers: [.command])
+        await qaWaitPopover { self.searchOpen }
+        await qaTypePopoverText("Dentist")
+        await qaWaitPopover { self.searchLoaded && !self.searchMatches.isEmpty }
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
         log("editor-opened")
         qaPostPopoverReturnAfter(0.8)
         log("delete-before")
-        qaPostPopoverKey(51, characters: "\u{8}", modifiers: [.command])
-        qaWaitPopover { !self.editorShown }
+        await qaPostPopoverKey(51, characters: "\u{8}", modifiers: [.command])
+        await qaWaitPopover { !self.editorShown }
         log("delete-done")
         qaLogStore("delete-store")
         log("final")
