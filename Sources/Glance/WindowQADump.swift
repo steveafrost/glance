@@ -80,6 +80,7 @@ enum WindowQADump {
     /// cacheDisplay draws the AppKit chrome from the theme frame but skips the
     /// SwiftUI body inside its NSHostingView. Render each scroll view's document
     /// view into the card at its place in the window so Settings keeps its body.
+    @MainActor
     private static func captureScrollDocuments(in view: NSView, root: NSView, into ctx: NSGraphicsContext, scale: CGFloat) {
         if let scroll = view as? NSScrollView, let document = scroll.documentView {
             captureDocument(document, in: scroll, root: root, into: ctx, scale: scale)
@@ -89,6 +90,7 @@ enum WindowQADump {
         }
     }
 
+    @MainActor
     private static func captureDocument(_ document: NSView, in scroll: NSScrollView, root: NSView,
                                         into ctx: NSGraphicsContext, scale: CGFloat) {
         document.layoutSubtreeIfNeeded()
