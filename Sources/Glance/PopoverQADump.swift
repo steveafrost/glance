@@ -110,7 +110,7 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
     }
     var seen = Set<ObjectIdentifier>()
     func walk(_ object: Any, depth: Int) {
-        guard depth <= 12 else { return }
+        guard depth <= 24 else { return }
         guard let obj = object as? NSObject else { return }
         if let view = obj as? NSView, view.isHidden { return }
         let id = ObjectIdentifier(obj)
@@ -137,8 +137,8 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
             }
         }
         var children = ax?.accessibilityChildren() ?? []
-        if children.isEmpty, let view = obj as? NSView {
-            children = view.subviews
+        if let view = obj as? NSView {
+            children.append(contentsOf: view.subviews)
         }
         for child in children {
             walk(child, depth: depth + 1)
