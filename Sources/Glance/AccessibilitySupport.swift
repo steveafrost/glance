@@ -19,6 +19,11 @@ final class FocusRingButton: NSButton {
 
     override var acceptsFirstResponder: Bool { true }
 
+    override func setAccessibilityLabel(_ accessibilityLabel: String?) {
+        super.setAccessibilityLabel(accessibilityLabel)
+        cell?.setAccessibilityLabel(accessibilityLabel)
+    }
+
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
         if ok { needsDisplay = true }
