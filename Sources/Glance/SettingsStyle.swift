@@ -146,7 +146,11 @@ struct ThemedSwitchStyle: ToggleStyle {
 struct ThemedSwitch: View {
     @Binding var isOn: Bool
     var label: String
-    var body: some View { Toggle("", isOn: $isOn).labelsHidden().toggleStyle(ThemedSwitchStyle(label: label)) }
+    var identifier: String? = nil
+    var body: some View {
+        Toggle("", isOn: $isOn).labelsHidden().toggleStyle(ThemedSwitchStyle(label: label))
+            .accessibilityIdentifier(identifier ?? "")
+    }
 }
 
 /// A themed pop-up menu: surface0 field, the current choice and a chevron;
@@ -265,13 +269,16 @@ struct ThemedTextField: View {
 /// An accent text button ("Show all").
 struct AccentLink: View {
     var title: String
+    var identifier: String? = nil
+    var label: String? = nil
     var action: () -> Void
     @Environment(\.palette) private var p
 
     var body: some View {
         Button(action: action) { Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(p.accent) }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(title))
+            .accessibilityLabel(Text(label ?? title))
+            .accessibilityIdentifier(identifier ?? "")
     }
 }
 
