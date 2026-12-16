@@ -100,6 +100,48 @@ func qaWriteSummary(_ line: String) {
     FileHandle.standardOutput.write(data)
 }
 
+/// QA only: walk the live AppKit accessibility tree of a window and print one line per element.
+func qaPrintAccessibilityTree(root: Any, surface: String) {
+    qaWriteSummary("QA_A11Y surface=\(surface)")
+    var seen = Set<ObjectIdentifier>()
+    func walk(_ object: Any, depth: Int) {
+        guard depth <= 12 else { return }
+        guard let obj = object as? NSObject else { return }
+        if let view = obj as? NSView, view.isHidden { return }
+        let id = ObjectIdentifier(obj)
+        guard seen.insert(id).inserted else { return }
+        let ax = obj as? NSAccessibilityProtocol
+        let role = ax?.accessibilityRole()?.rawValue ?? ""
+        let label = ax?.accessibilityLabel() ?? ""
+        let value = qaA11YString(ax?.accessibilityValue())
+        let help = ax?.accessibilityHelp() ?? ""
+        let enabled = ax?.isAccessibilityEnabled() ?? true
+        let isElement = ax?.isAccessibilityElement() ?? false
+        if isElement || role == "AXWindow" {
+            qaWriteSummary("QA_A11Y surface=\(surface) role=\(role) label=\"\(qaA11YEscaped(label))\" value=\"\(qaA11YEscaped(value))\" help=\"\(qaA11YEscaped(help))\" enabled=\(enabled ? "true" : "false")")
+        }
+        for child in ax?.accessibilityChildren() ?? [] {
+            walk(child, depth: depth + 1)
+        }
+    }
+    walk(root, depth: 0)
+}
+
+private func qaA11YString(_ value: Any?) -> String {
+    guard let value else { return "" }
+    if let s = value as? String { return s }
+    if let n = value as? NSNumber { return n.stringValue }
+    return String(describing: value)
+}
+
+private func qaA11YEscaped(_ s: String) -> String {
+    s.replacingOccurrences(of: "\\", with: "\\\\")
+        .replacingOccurrences(of: "\"", with: "\\\"")
+        .replacingOccurrences(of: "\r", with: "\\r")
+        .replacingOccurrences(of: "\n", with: "\\n")
+        .replacingOccurrences(of: "\t", with: "\\t")
+}
+
 extension CalendarContentView {
     /// Print the running popover geometry and visible row text for the CI log.
     func printQAPopoverSummary(surface: String) {
