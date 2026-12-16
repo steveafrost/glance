@@ -249,13 +249,13 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                     return
                 }
                 let tab = self.settings?.currentTabName ?? "unknown"
-                let surface = "settings-(tab)"
+                let surface = "settings-" + tab
                 let frame = window.frame
-                qaWriteSummary("QA_SUMMARY surface=(surface)")
+                qaWriteSummary("QA_SUMMARY surface=" + surface)
                 qaWriteSummary("QA_SUMMARY kind=settings")
-                qaWriteSummary("QA_SUMMARY window_width=(Int(frame.width.rounded()))")
-                qaWriteSummary("QA_SUMMARY window_height=(Int(frame.height.rounded()))")
-                qaWriteSummary("QA_SUMMARY window_title=(window.title)")
+                qaWriteSummary("QA_SUMMARY window_width=" + String(Int(frame.width.rounded())))
+                qaWriteSummary("QA_SUMMARY window_height=" + String(Int(frame.height.rounded())))
+                qaWriteSummary("QA_SUMMARY window_title=" + window.title)
                 qaWriteSummary("QA_SUMMARY window_padding_height=0")
                 qaWriteSummary("QA_SUMMARY arrow_height=0")
                 qaPrintAccessibilityTree(root: window, surface: surface)
