@@ -101,8 +101,13 @@ func qaWriteSummary(_ line: String) {
 }
 
 /// QA only: walk the live AppKit accessibility tree of a window and print one line per element.
+@MainActor
 func qaPrintAccessibilityTree(root: Any, surface: String) {
     qaWriteSummary("QA_A11Y surface=\(surface)")
+    if let window = root as? NSWindow {
+        window.displayIfNeeded()
+        window.contentView?.layoutSubtreeIfNeeded()
+    }
     var seen = Set<ObjectIdentifier>()
     func walk(_ object: Any, depth: Int) {
         guard depth <= 12 else { return }
@@ -110,7 +115,7 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
         if let view = obj as? NSView, view.isHidden { return }
         let id = ObjectIdentifier(obj)
         guard seen.insert(id).inserted else { return }
-        let ax = obj as? NSAccessibilityProtocol
+        let ax = obj as? any NSAccessibilityProtocol
         let role = ax?.accessibilityRole()?.rawValue ?? ""
         let label = ax?.accessibilityLabel() ?? ""
         let value = qaA11YString(ax?.accessibilityValue())
@@ -120,7 +125,17 @@ func qaPrintAccessibilityTree(root: Any, surface: String) {
         if isElement || role == "AXWindow" {
             qaWriteSummary("QA_A11Y surface=\(surface) role=\(role) label=\"\(qaA11YEscaped(label))\" value=\"\(qaA11YEscaped(value))\" help=\"\(qaA11YEscaped(help))\" enabled=\(enabled ? "true" : "false")")
         }
-        for child in ax?.accessibilityChildren() ?? [] {
+        if let table = obj as? NSTableView {
+            table.layoutSubtreeIfNeeded()
+            for row in 0..<table.numberOfRows {
+                _ = table.view(atColumn: 0, row: row, makeIfNecessary: true)
+            }
+        }
+        var children = ax?.accessibilityChildren() ?? []
+        if children.isEmpty, let view = obj as? NSView {
+            children = view.subviews
+        }
+        for child in children {
             walk(child, depth: depth + 1)
         }
     }
