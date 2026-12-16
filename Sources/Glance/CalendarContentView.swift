@@ -13,6 +13,9 @@ final class CalendarContentView: NSView {
     let accessView = AccessMessageView()
     let quickAdd = QuickAddBar()
     let upNext = UpNextView()
+    let searchButton = CalendarContentView.iconButton("magnifyingglass", "Search events")
+    let search = SearchBar()
+    let searchResults = SearchResultsView()
 
     static let headerHeight: CGFloat = 30
     static let gapAboveDivider: CGFloat = 6
@@ -21,10 +24,21 @@ final class CalendarContentView: NSView {
     var agendaHeight: CGFloat = 0 { didSet { needsLayout = true } }
     var showsAccessMessage = false {
         didSet {
-            accessView.isHidden = !showsAccessMessage
-            agenda.isHidden = showsAccessMessage
-            quickAdd.isHidden = showsAccessMessage
-            upNext.isHidden = showsAccessMessage
+            updateVisibility()
+            needsLayout = true
+        }
+    }
+
+    var searching = false {
+        didSet {
+            updateVisibility()
+            needsLayout = true
+        }
+    }
+
+    var showsSearchResults = false {
+        didSet {
+            updateVisibility()
             needsLayout = true
         }
     }
@@ -35,8 +49,18 @@ final class CalendarContentView: NSView {
         monthLabel.font = .systemFont(ofSize: 14, weight: .semibold)
         monthLabel.lineBreakMode = .byTruncatingTail
         divider.wantsLayer = true
-        accessView.isHidden = true
-        [monthLabel, addButton, menuButton, grid, divider, quickAdd, upNext, agenda, accessView].forEach(addSubview)
+        [searchButton, monthLabel, addButton, menuButton, grid, divider, quickAdd, search, upNext, agenda, searchResults, accessView].forEach(addSubview)
+        updateVisibility()
+    }
+
+    private func updateVisibility() {
+        let denied = showsAccessMessage
+        accessView.isHidden = !denied
+        quickAdd.isHidden = denied || searching
+        search.isHidden = denied || !searching
+        upNext.isHidden = denied
+        agenda.isHidden = denied || (searching && showsSearchResults)
+        searchResults.isHidden = denied || !searching || !showsSearchResults
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -55,19 +79,24 @@ final class CalendarContentView: NSView {
 
     func apply(_ colors: ThemeColors) {
         monthLabel.textColor = colors.primaryText
-        [addButton, menuButton].forEach { $0.contentTintColor = colors.secondaryText }
+        [searchButton, addButton, menuButton].forEach { $0.contentTintColor = colors.secondaryText }
         divider.layer?.backgroundColor = colors.divider.cgColor
         accessView.apply(colors)
         quickAdd.apply(colors)
+        search.apply(colors)
         upNext.apply(colors)
         grid.colors = colors
         agenda.colors = colors
+        searchResults.apply(colors)
     }
 
     var accessHeight: CGFloat { 110 }
 
-    /// Height taken by the quick-add bar above the agenda, or zero when hidden.
-    var quickAddAreaHeight: CGFloat { showsAccessMessage ? 0 : quickAdd.preferredHeight }
+    /// Height taken by the quick-add or search bar above the Up next row, or zero when hidden.
+    var quickAddAreaHeight: CGFloat {
+        guard !showsAccessMessage else { return 0 }
+        return searching ? SearchBar.height : quickAdd.preferredHeight
+    }
 
     /// Height taken by the Up next row below the quick-add bar, or zero when hidden.
     var upNextAreaHeight: CGFloat { showsAccessMessage ? 0 : UpNextView.height }
@@ -92,7 +121,8 @@ final class CalendarContentView: NSView {
         let bs: CGFloat = 22
         menuButton.frame = CGRect(x: w - bs - 2, y: 4, width: bs, height: bs)
         addButton.frame = CGRect(x: menuButton.frame.minX - bs - 2, y: 4, width: bs, height: bs)
-        monthLabel.frame = CGRect(x: 6, y: 6, width: addButton.frame.minX - 10, height: 20)
+        searchButton.frame = CGRect(x: addButton.frame.minX - bs - 2, y: 4, width: bs, height: bs)
+        monthLabel.frame = CGRect(x: 6, y: 6, width: max(0, searchButton.frame.minX - 10), height: 20)
         let gs = grid.model.geometry.size
         grid.frame = CGRect(x: ((w - gs.width) / 2).rounded(), y: Self.headerHeight, width: gs.width, height: gs.height)
         let dividerY = grid.frame.maxY + Self.gapAboveDivider
@@ -100,15 +130,25 @@ final class CalendarContentView: NSView {
         let lowerY = dividerY + 1 + Self.gapBelowDivider
         if showsAccessMessage {
             quickAdd.frame = .zero
+            search.frame = .zero
             upNext.frame = .zero
             agenda.frame = CGRect(x: 0, y: lowerY, width: w, height: max(0, bounds.height - lowerY))
+            searchResults.frame = agenda.frame
         } else {
-            let qh = quickAdd.preferredHeight
-            quickAdd.frame = CGRect(x: 8, y: lowerY, width: max(0, w - 16), height: qh)
-            let upY = lowerY + qh
+            let slotHeight = quickAddAreaHeight
+            if searching {
+                quickAdd.frame = .zero
+                search.frame = CGRect(x: 8, y: lowerY, width: max(0, w - 16), height: SearchBar.height)
+            } else {
+                search.frame = .zero
+                quickAdd.frame = CGRect(x: 8, y: lowerY, width: max(0, w - 16), height: quickAdd.preferredHeight)
+            }
+            let upY = lowerY + slotHeight
             upNext.frame = CGRect(x: 8, y: upY, width: max(0, w - 16), height: UpNextView.height)
-            let agendaY = upY + UpNextView.height
-            agenda.frame = CGRect(x: 0, y: agendaY, width: w, height: max(0, bounds.height - agendaY))
+            let contentY = upY + UpNextView.height
+            let contentFrame = CGRect(x: 0, y: contentY, width: w, height: max(0, bounds.height - contentY))
+            agenda.frame = contentFrame
+            searchResults.frame = contentFrame
         }
         accessView.frame = agenda.frame
     }
