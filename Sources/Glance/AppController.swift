@@ -107,6 +107,11 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 month = selected.monthKey
             }
         }
+        if let i = args.firstIndex(of: "--qa-today"), i + 1 < args.count {
+            // QA: use this day as today in demo runs, so a fixed month shows both today and the selected day.
+            let p = args[i + 1].split(separator: "-").compactMap { Int($0) }
+            if p.count == 3 { today = DayKey(year: p[0], month: p[1], day: p[2]) }
+        }
         if let flagIndex = args.firstIndex(of: "--qa-only-calendars"), flagIndex + 1 < args.count {
             // QA: show only calendars whose title matches this comma-separated
             // list, so screenshots for the README contain no personal data.
@@ -214,6 +219,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 guard let self else { return }
                 self.content.layoutSubtreeIfNeeded()
                 self.content.printQAPopoverSummary(surface: "popover")
+                qaPrintAccessibilityTree(root: self.window, surface: "popover")
                 self.content.publishPopoverDump(background: self.colors.background, path: outPath)
             })
         case "dump-quickadd-message":
@@ -276,6 +282,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             field.setSelectedRange(NSRange(location: field.string.count, length: 0))
         }
         printQAEditorSummary(panel: panel, surface: surface)
+        qaPrintAccessibilityTree(root: panel, surface: surface)
         WindowQADump.publish(panel, label: surface)
     }
 
@@ -296,6 +303,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         content.needsLayout = true
         content.layoutSubtreeIfNeeded()
         content.printQAPopoverSummary(surface: surface)
+        qaPrintAccessibilityTree(root: window, surface: surface)
         let outPath = ProcessInfo.processInfo.environment["GLANCE_QA_OUT"]
         content.publishPopoverDump(background: colors.background, path: outPath)
     }
