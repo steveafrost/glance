@@ -261,6 +261,6 @@ Colours are from the [Catppuccin](https://catppuccin.com) palette (MIT).
 
 ## Support
 
-Glance is free and MIT-licensed, with no subscription and no pro tier. If it
-earns a place in your menu bar, you can
+Glance's source is MIT-licensed; the App Store build is $0.99 with no
+subscription and no pro tier. If it earns a place in your menu bar, you can
 [buy me a coffee](https://buymeacoffee.com/stevefrost).
