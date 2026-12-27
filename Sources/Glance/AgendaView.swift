@@ -77,7 +77,11 @@ final class AgendaView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate
     override func layout() {
         super.layout()
         table.tableColumns.first?.width = contentSize.width
-        focusRing.frame = bounds.insetBy(dx: 1, dy: 1)
+        // Before the popover has a size, bounds is zero and insetBy gives a
+        // negative size; setting that frame makes AppKit warn about a
+        // constraint constant that exceeds its internal limits.
+        let ring = bounds.insetBy(dx: 1, dy: 1)
+        if ring.width > 0, ring.height > 0 { focusRing.frame = ring }
     }
 
     // MARK: Data source
