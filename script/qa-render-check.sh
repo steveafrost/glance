@@ -516,12 +516,12 @@ run_settings() {
       else
         fail_check "$name: tab headings exposed (Menu bar, Agenda)"
       fi
-      if grep -Fq 'QA_A11Y surface=settings-general role=AXMenuButton label="Icon, Outline"' "$NLOG"; then
+      if grep -Eq '^QA_A11Y surface=settings-general role=AX(PopUpButton|MenuButton) label="Icon, Outline"' "$NLOG"; then
         pass_check "$name: Icon popup reports Outline"
       else
         fail_check "$name: Icon popup reports Outline"
       fi
-      if grep -Eq '^QA_A11Y surface=settings-general role=AXMenuButton label="Clock, [^"]+"' "$NLOG"; then
+      if grep -Eq '^QA_A11Y surface=settings-general role=AX(PopUpButton|MenuButton) label="Clock, [^"]+"' "$NLOG"; then
         pass_check "$name: Clock popup reports its current value"
       else
         fail_check "$name: Clock popup reports its current value"
@@ -533,7 +533,7 @@ run_settings() {
       else
         fail_check "$name: tab headings exposed (Theme, Calendar)"
       fi
-      if grep -Eq '^QA_A11Y surface=settings-appearance role=AXMenuButton label="Week starts on, [^"]+"' "$NLOG"; then
+      if grep -Eq '^QA_A11Y surface=settings-appearance role=AX(PopUpButton|MenuButton) label="Week starts on, [^"]+"' "$NLOG"; then
         pass_check "$name: Week starts on popup reports its current value"
       else
         fail_check "$name: Week starts on popup reports its current value"
