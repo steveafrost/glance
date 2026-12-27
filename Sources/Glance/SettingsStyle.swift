@@ -150,6 +150,7 @@ struct ThemedSwitch: View {
     var body: some View {
         Toggle("", isOn: $isOn).labelsHidden().toggleStyle(ThemedSwitchStyle(label: label))
             .accessibilityIdentifier(identifier ?? "")
+            .focusable()
     }
 }
 
@@ -198,6 +199,7 @@ struct ThemedMenuPicker<Value: Hashable>: View {
             .pickerStyle(.menu)
             .accessibilityLabel(Text(AccessibilityText.settingsPopupLabel(label, value: selectedTitle)))
         }
+        .focusable()
     }
 
     private var selectedTitle: String { options.first { $0.value == selection }?.title ?? "" }
@@ -287,6 +289,7 @@ struct AccentLink: View {
     var body: some View {
         Button(action: action) { Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(p.accent) }
             .buttonStyle(.plain)
+            .focusable()
             .accessibilityLabel(Text(label ?? title))
             .accessibilityIdentifier(identifier ?? "")
     }
@@ -305,6 +308,7 @@ struct AccentButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(p.accent))
         }
         .buttonStyle(.plain)
+        .focusable()
         .accessibilityLabel(Text(title))
     }
 }

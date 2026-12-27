@@ -627,6 +627,7 @@ run_settings_keyboard() {
   cat "$LOG.key"
   grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: keyboard test did not finish"
   key_check initial 'focus=none|title=General' 'keyboard: Settings starts unfocused on General'
+  key_check initial '|ax_focused=0|' 'keyboard: no control is focused before Tab'
   key_check tab-general 'focus=General|' 'keyboard: Tab reaches General'
   key_check tab-general '|ax_role=AXButton|ax_label=General, selected|ax_focused=1|' 'keyboard: General is the focused AX button'
   key_check tab-appearance 'focus=Appearance|' 'keyboard: Tab reaches Appearance'
@@ -636,6 +637,7 @@ run_settings_keyboard() {
   key_check shift-tab-appearance '|focus=Appearance|title=General|' 'keyboard: Shift-Tab returns to Appearance'
   key_check shift-tab-appearance '|ax_role=AXButton|ax_label=Appearance|ax_focused=1|' 'keyboard: Shift-Tab focuses the Appearance AX button'
   key_check activate-appearance 'title=Appearance' 'keyboard: Space selects Appearance'
+  key_check activate-appearance '|ax_focused=0|' 'keyboard: selecting a tab clears the focus flag'
   key_check activate-general 'title=General' 'keyboard: Space selects General'
   key_check activate-calendars 'title=Calendars' 'keyboard: Space selects Calendars'
   key_check activate-general-again 'title=General' 'keyboard: Space returns to General'
@@ -727,6 +729,7 @@ run_settings_calendar_keyboard() {
   grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: calendar keyboard test did not finish"
   SOFT_BAD=0
   soft_check initial 'focus=none|title=Calendars' 'calendars keyboard: starts on Calendars with no focus'
+  soft_check initial '|ax_focused=0|' 'calendars keyboard: no control is focused at start'
   soft_ends initial '|selected_ids=demo-acme-work,demo-studio-work' 'calendars keyboard: initial demo selection has both Work calendars'
   soft_check focus-general 'focus=General|title=Calendars' 'calendars keyboard: Tab reaches General'
   soft_check focus-appearance 'focus=Appearance|title=Calendars' 'calendars keyboard: Tab reaches Appearance'
