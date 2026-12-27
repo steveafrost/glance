@@ -60,7 +60,12 @@ enum WindowQADump {
             backdrop.fill(frame)
             backdrop.restoreGState()
         }
-        captureScrollDocuments(in: window.contentView ?? view, root: view, into: cardCtx, scale: scale)
+        // macOS 27's cacheDisplay draws the SwiftUI document inside NSScrollView
+        // itself; drawing the document again duplicated and clipped it. macOS 26
+        // still needs the overlay.
+        if #unavailable(macOS 27.0) {
+            captureScrollDocuments(in: window.contentView ?? view, root: view, into: cardCtx, scale: scale)
+        }
         NSGraphicsContext.restoreGraphicsState()
 
         // Pass 2: rounded card on a transparent margin, so the image reads as a

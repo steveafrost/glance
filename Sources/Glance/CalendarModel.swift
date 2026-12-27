@@ -85,6 +85,9 @@ final class CalendarModel {
 
     /// Re-check permission (e.g. after the user changes it in System Settings).
     func recheckAccess() {
+        // QA demo data is invented and never asks EventKit for permission, so
+        // a real access check would switch an active demo run to denied.
+        guard !qaDemoData else { return }
         let granted = EventRepository.hasFullAccess
         if granted && access != .granted {
             access = .granted
