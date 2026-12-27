@@ -187,7 +187,17 @@ struct ThemedMenuPicker<Value: Hashable>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel(Text(AccessibilityText.settingsPopupLabel(label, value: selectedTitle)))
+        // On macOS 27 a SwiftUI Menu exposes two unlabeled AXMenuButtons and
+        // loses its accessibility label and value; a menu-style Picker
+        // representation reports a labeled AXPopUpButton with the value on
+        // both macOS 26 and macOS 27.
+        .accessibilityRepresentation {
+            Picker(label, selection: $selection) {
+                ForEach(options, id: \.value) { Text($0.title).tag($0.value) }
+            }
+            .pickerStyle(.menu)
+            .accessibilityLabel(Text(AccessibilityText.settingsPopupLabel(label, value: selectedTitle)))
+        }
     }
 
     private var selectedTitle: String { options.first { $0.value == selection }?.title ?? "" }

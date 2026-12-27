@@ -506,6 +506,7 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         await qaPostPopoverKey(48, characters: "\t")
         await qaPostPopoverKey(51, characters: "\u{8}", modifiers: [.command])
         await qaWaitPopover { !self.editorShown }
+        await qaWaitPopover { !self.qaAgendaTitles().isEmpty && !self.content.quickAdd.isHidden }
         log("delete-done")
         qaLogStore("delete-store")
         log("final")
