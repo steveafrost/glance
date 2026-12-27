@@ -359,6 +359,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     }
 }
 
+/// Settings drives Tab itself and draws its focus ring from `focus`. Every
+/// SwiftUI Button, Toggle and Picker in this order also carries `.focusable()`:
+/// on macOS 27 a plain SwiftUI control of those kinds does not become the
+/// focused accessibility element when `setAccessibilityFocused(true)` is called.
 enum SettingsFocus: Hashable {
     case tab(String)
     case openAtLogin
@@ -624,6 +628,7 @@ struct SettingsTabButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusable()
         .accessibilityLabel(Text(AccessibilityText.settingsTabTitle(tab.title, selected: selected)))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -936,6 +941,7 @@ private struct FlavorSwatch: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusable()
         .accessibilityLabel(Text("Catppuccin \(flavor.displayName)"))
         .accessibilityAddTraits(ringed ? .isSelected : [])
     }
@@ -956,6 +962,7 @@ private struct DayChip: View {
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(isOn ? .clear : p.surface1, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .focusable()
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -1057,6 +1064,7 @@ private struct HotKeyField: View {
                             .frame(width: 22, height: 22).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .focusable()
                     .accessibilityLabel(Text(AccessibilityText.settingsClearShortcut))
                     .settingsFocusRing(.clearHotKey, radius: 10)
                     .help("Clear the shortcut")
