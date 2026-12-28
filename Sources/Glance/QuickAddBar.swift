@@ -25,7 +25,7 @@ final class QuickAddBar: NSView {
         field.lineBreakMode = .byTruncatingTail
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
-        field.toolTip = "Type an event, then press Return. Example: Dentist Fri 14:00"
+        field.toolTip = AccessibilityText.quickAddHelp
         field.setAccessibilityLabel(AccessibilityText.quickAddLabel)
         field.setAccessibilityHelp(AccessibilityText.quickAddHelp)
         fieldBox.translatesAutoresizingMaskIntoConstraints = true

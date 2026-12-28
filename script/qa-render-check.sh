@@ -897,6 +897,32 @@ run_popover_save() {
   echo "qa-render-check: $name OK: $OUTDIR/$name-*.log.key"
 }
 
+run_popover_quickadd_natural() {
+  local name="popover-quickadd-natural"
+  LOG="$OUTDIR/$name.log"
+  rm -f "$LOG"
+  pkill -x Glance 2>/dev/null || true
+  sleep 0.5
+  "$APP/Contents/MacOS/Glance" --show --keep-open -theme mocha --qa-day 2026-03-09 --qa-today 2026-03-09 --qa-now 2026-03-09T08:00 --qa-demo-data --qa-preferences com.steveafrost.Glance.qa.quickaddnatural --qa-keys "popover-quickadd-natural" > "$LOG" 2>&1 &
+  local pid=$!
+  local i
+  for i in $(seq 1 300); do
+    if grep -q '^QA_KEY|stage=final|' "$LOG"; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  sleep 0.5
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  grep '^QA_KEY|' "$LOG" > "$LOG.key" || true
+  cat "$LOG.key"
+  grep -q '^QA_KEY|stage=final|' "$LOG" || fail "$name: quick add test did not finish"
+  key_check quickadd-typed '|quickadd=Standup weekdays 9:00 #Personal|' 'quick add natural: field holds the typed line'
+  key_check editor-opened '|title=Standup|start=2026-03-09 09:00|end=2026-03-09 10:00|repeat=Every Weekday|alert=None|calendar=Personal|' 'quick add natural: weekdays and #Personal fill the editor'
+  key_check escaped '|editor=0|' 'quick add natural: Esc closes the editor'
+  echo "qa-render-check: $name OK: $OUTDIR/$name.log.key"
+}
+
 run_dump quickadd-message popover dump-quickadd-message
 run_dump search popover dump-search
 run_dump upnext-join popover dump-upnext-join
@@ -911,6 +937,7 @@ run_settings_focus
 run_settings_keyboard
 run_settings_calendar_keyboard
 run_popover_save
+run_popover_quickadd_natural
 run_popover_keyboard
 
 echo "qa-render-check: OK ($OUTDIR)"

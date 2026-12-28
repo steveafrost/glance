@@ -252,7 +252,8 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
     private func buildRepeatMenu() {
         let menu = NSMenu()
         if draft.repeatPreset == .custom {
-            menu.addItem(presetMenuItem(title: RepeatPreset.custom.title, raw: RepeatPreset.custom.rawValue))
+            let customTitle = draft.customRepeatRule?.summary ?? RepeatPreset.custom.title
+            menu.addItem(presetMenuItem(title: customTitle, raw: RepeatPreset.custom.rawValue))
         }
         for preset in RepeatPreset.choices {
             menu.addItem(presetMenuItem(title: preset.title, raw: preset.rawValue))
@@ -347,6 +348,7 @@ final class EventEditorController: NSViewController, NSTextFieldDelegate {
         d.urlText = urlField.stringValue
         d.notes = notesView.string
         if let raw = repeatPopup.selectedItem?.representedObject as? String, let preset = RepeatPreset(rawValue: raw) {
+            if preset != .custom { d.customRepeatRule = nil }
             d.repeatPreset = preset
         }
         if let raw = alertPopup.selectedItem?.representedObject as? String, let preset = AlertPreset(rawValue: raw) {
