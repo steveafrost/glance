@@ -269,6 +269,8 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverSaveDeleteQA() } })
         case "popover-keyboard-test":
             return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverKeyboardQA() } })
+        case "popover-quickadd-natural":
+            return (delay: 0.5, run: { [weak self] in Task { await self?.runPopoverQuickAddNaturalQA() } })
         case "settings-keyboard-test":
             return (delay: 0.5, run: { [weak self] in self?.runSettingsKeyboardQA() })
         case "settings-calendar-keyboard-test":
@@ -509,6 +511,28 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         await qaWaitPopover { !self.qaAgendaTitles().isEmpty && !self.content.quickAdd.isHidden }
         log("delete-done")
         qaLogStore("delete-store")
+        log("final")
+    }
+
+    /// QA only: prove a natural-language quick add line with a weekday repeat
+    /// and a #calendar name fills the editor through the real quick add path.
+    private func runPopoverQuickAddNaturalQA() async {
+        guard window.isVisible else {
+            qaWriteSummary("QA_KEY|stage=error|error=no popover")
+            return
+        }
+        func log(_ stage: String) { qaWriteSummary(qaKeyLine(stage)) }
+        log("initial")
+        window.makeFirstResponder(content.quickAdd.field)
+        content.quickAdd.clear()
+        await qaTypePopoverText("Standup weekdays 9:00 #Personal")
+        log("quickadd-typed")
+        await qaPostPopoverKey(36, characters: "\r")
+        await qaWaitPopover { self.editorShown }
+        log("editor-opened")
+        await qaPostPopoverKey(53, characters: "\u{1b}")
+        await qaWaitPopover { !self.editorShown }
+        log("escaped")
         log("final")
     }
 
@@ -1205,25 +1229,36 @@ final class AppController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     private func submitQuickAdd() {
         guard model.access == .granted else { fixAccess(); return }
+        let writable = model.writableCalendars
         let result: QuickAddResult
         do {
             result = try QuickAddParser.parse(content.quickAdd.field.stringValue, selectedDay: selected,
-                                               now: qaNow ?? Date(), calendar: model.calendar)
+                                               now: qaNow ?? Date(), calendar: model.calendar,
+                                               calendarNames: writable.map(\.title))
         } catch {
             content.quickAdd.showMessage(error.localizedDescription)
             return
         }
         Task {
-            let defaultID = await model.repository.defaultCalendarID()
-            let writable = model.writableCalendars
-            let calID = writable.contains { $0.id == defaultID } ? defaultID : writable.first?.id
+            let calID: String?
+            if let wanted = result.calendarName {
+                calID = writable.first { $0.title.caseInsensitiveCompare(wanted) == .orderedSame }?.id
+                guard calID != nil else {
+                    content.quickAdd.showMessage("No writable calendar named “\(wanted)”.")
+                    return
+                }
+            } else {
+                let defaultID = await model.repository.defaultCalendarID()
+                calID = writable.contains { $0.id == defaultID } ? defaultID : writable.first?.id
+            }
             guard let calID else {
                 showAlert("No calendar can be edited", "Add or enable a writable calendar in Calendar.app, then try again.")
                 return
             }
             let draft = EventDraft(title: result.title, isAllDay: result.isAllDay,
                                    start: result.start, end: result.end, calendarID: calID,
-                                   repeatPreset: result.repeatPreset)
+                                   repeatPreset: result.repeatPreset,
+                                   customRepeatRule: result.repeatPreset == .custom ? result.repeatRule : nil)
             window.makeFirstResponder(content.grid)
             content.quickAdd.clear()
             presentEditor(draft, editable: true, anchor: content.quickAdd, rect: content.quickAdd.fieldBox.frame)

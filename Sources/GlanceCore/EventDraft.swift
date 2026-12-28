@@ -16,11 +16,15 @@ public struct EventDraft: Equatable, Sendable {
     public var notes: String
     public var repeatPreset: RepeatPreset
     public var alertPreset: AlertPreset
+    /// The exact repeat rule when it is richer than a preset, such as weekdays
+    /// or an interval of two weeks, from quick add or an existing event.
+    public var customRepeatRule: RepeatRuleSpec?
 
     public init(eventIdentifier: String? = nil, occurrenceStart: Date? = nil, isRecurring: Bool = false,
                 title: String = "", isAllDay: Bool = false, start: Date, end: Date, calendarID: String?,
                 location: String = "", urlText: String = "", notes: String = "",
-                repeatPreset: RepeatPreset = .never, alertPreset: AlertPreset = .none) {
+                repeatPreset: RepeatPreset = .never, alertPreset: AlertPreset = .none,
+                customRepeatRule: RepeatRuleSpec? = nil) {
         self.eventIdentifier = eventIdentifier
         self.occurrenceStart = occurrenceStart
         self.isRecurring = isRecurring
@@ -34,6 +38,7 @@ public struct EventDraft: Equatable, Sendable {
         self.notes = notes
         self.repeatPreset = repeatPreset
         self.alertPreset = alertPreset
+        self.customRepeatRule = customRepeatRule
     }
 
     public var isNew: Bool { eventIdentifier == nil }

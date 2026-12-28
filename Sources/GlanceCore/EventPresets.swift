@@ -5,14 +5,60 @@ public enum RepeatFrequency: String, Sendable, Equatable {
     case daily, weekly, monthly, yearly
 }
 
-/// A simple repeat rule: an interval of one and a frequency.
+/// A repeat rule: a frequency, an interval and optional weekdays.
+///
+/// Weekdays use the Calendar weekday numbers: 1 = Sunday ... 7 = Saturday.
+/// A weekly rule with weekdays repeats on those days; an empty list repeats
+/// on the start date's weekday.
 public struct RepeatRuleSpec: Equatable, Sendable {
     public var frequency: RepeatFrequency
     public var interval: Int
+    public var weekdays: [Int]
 
-    public init(frequency: RepeatFrequency, interval: Int = 1) {
+    public init(frequency: RepeatFrequency, interval: Int = 1, weekdays: [Int] = []) {
         self.frequency = frequency
-        self.interval = interval
+        self.interval = max(1, interval)
+        self.weekdays = Array(Set(weekdays.filter { (1...7).contains($0) })).sorted()
+    }
+
+    /// Whether a RepeatPreset can show this rule without losing information.
+    public var isSimple: Bool {
+        interval == 1 && weekdays.isEmpty
+    }
+
+    /// A short label for the editor, such as "Every 2 Weeks" or "Every Mon, Wed".
+    public var summary: String {
+        if frequency == .weekly && !weekdays.isEmpty {
+            if weekdays == [2, 3, 4, 5, 6] {
+                return interval == 1 ? "Every Weekday" : "Every \(interval) Weeks on Weekdays"
+            }
+            if weekdays == [1, 7] {
+                return interval == 1 ? "Every Weekend" : "Every \(interval) Weeks on Weekends"
+            }
+            let days = weekdays.map(Self.weekdayName).joined(separator: ", ")
+            return interval == 1 ? "Every \(days)" : "Every \(interval) Weeks on \(days)"
+        }
+        let unit: String
+        switch frequency {
+        case .daily: unit = interval == 1 ? "Day" : "Days"
+        case .weekly: unit = interval == 1 ? "Week" : "Weeks"
+        case .monthly: unit = interval == 1 ? "Month" : "Months"
+        case .yearly: unit = interval == 1 ? "Year" : "Years"
+        }
+        return interval == 1 ? "Every \(unit)" : "Every \(interval) \(unit)"
+    }
+
+    private static func weekdayName(_ weekday: Int) -> String {
+        switch weekday {
+        case 1: "Sun"
+        case 2: "Mon"
+        case 3: "Tue"
+        case 4: "Wed"
+        case 5: "Thu"
+        case 6: "Fri"
+        case 7: "Sat"
+        default: ""
+        }
     }
 }
 
@@ -54,17 +100,22 @@ public enum RepeatPreset: String, Sendable, Equatable {
     }
 
     /// Match a simple rule. Any other rule is custom.
-    public init(frequency: RepeatFrequency, interval: Int) {
-        guard interval == 1 else {
+    public init(spec: RepeatRuleSpec) {
+        guard spec.isSimple else {
             self = .custom
             return
         }
-        switch frequency {
+        switch spec.frequency {
         case .daily: self = .daily
         case .weekly: self = .weekly
         case .monthly: self = .monthly
         case .yearly: self = .yearly
         }
+    }
+
+    /// Match a simple rule. Any interval other than one is custom.
+    public init(frequency: RepeatFrequency, interval: Int) {
+        self.init(spec: RepeatRuleSpec(frequency: frequency, interval: interval))
     }
 }
 

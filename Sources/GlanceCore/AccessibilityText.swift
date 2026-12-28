@@ -3,7 +3,7 @@ import Foundation
 /// Spoken text for VoiceOver. Pure functions, fixed calendar and locale.
 public enum AccessibilityText {
     public static let quickAddLabel = "Quick add event"
-    public static let quickAddHelp = "Type an event, then press Return. Example: Dentist Fri 14:00"
+    public static let quickAddHelp = "Type an event, then press Return. Examples: Dentist Fri 14:00, Standup weekdays 9:00 #Work, Lunch Dec 25 at noon"
     public static let searchLabel = "Search events"
     public static let searchHelp = "Type a few letters to search all calendars, one year back and forward."
     public static let gridLabel = "Month"

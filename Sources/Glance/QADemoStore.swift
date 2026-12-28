@@ -9,6 +9,7 @@ final class QADemoStore {
         var snapshot: EventSnapshot
         var repeatPreset: RepeatPreset
         var alertPreset: AlertPreset
+        var customRepeatRule: RepeatRuleSpec? = nil
     }
 
     private var records: [String: Record] = [:]
@@ -68,7 +69,7 @@ final class QADemoStore {
                           start: e.start, end: e.end, calendarID: e.calendarID,
                           location: e.location ?? "", urlText: url?.absoluteString ?? "",
                           notes: e.notes ?? "", repeatPreset: record.repeatPreset,
-                          alertPreset: record.alertPreset)
+                          alertPreset: record.alertPreset, customRepeatRule: record.customRepeatRule)
     }
 
     func save(_ draft: EventDraft, futureEvents: Bool, calendar: Calendar) throws {
@@ -89,13 +90,15 @@ final class QADemoStore {
             record.snapshot = snapshot(id: id, occurrenceStart: occurrence, meetingURL: record.snapshot.meetingURL)
             record.repeatPreset = draft.repeatPreset
             record.alertPreset = draft.alertPreset
+            record.customRepeatRule = draft.customRepeatRule
             records[id] = record
         } else {
             let id = "demo-qa-\(nextID)"
             nextID += 1
             let snap = snapshot(id: id, occurrenceStart: draft.start,
                                 meetingURL: draft.url.flatMap { MeetingLinkParser.classify($0) != nil ? $0 : nil })
-            records[id] = Record(snapshot: snap, repeatPreset: draft.repeatPreset, alertPreset: draft.alertPreset)
+            records[id] = Record(snapshot: snap, repeatPreset: draft.repeatPreset, alertPreset: draft.alertPreset,
+                                 customRepeatRule: draft.customRepeatRule)
         }
     }
 

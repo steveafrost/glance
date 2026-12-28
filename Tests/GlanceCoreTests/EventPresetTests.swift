@@ -52,5 +52,28 @@ final class EventPresetTests: XCTestCase {
         let d = EventDraft(start: Date(), end: Date(), calendarID: "c")
         XCTAssertEqual(d.repeatPreset, .never)
         XCTAssertEqual(d.alertPreset, .none)
+        XCTAssertNil(d.customRepeatRule)
+    }
+
+    func testRepeatRuleSpecNormalizesWeekdaysAndSummaries() {
+        let rule = RepeatRuleSpec(frequency: .weekly, interval: 1, weekdays: [4, 2, 4])
+        XCTAssertEqual(rule.weekdays, [2, 4])
+        XCTAssertEqual(rule.summary, "Every Mon, Wed")
+        XCTAssertFalse(rule.isSimple)
+
+        XCTAssertEqual(RepeatRuleSpec(frequency: .weekly, weekdays: [2, 3, 4, 5, 6]).summary, "Every Weekday")
+        XCTAssertEqual(RepeatRuleSpec(frequency: .weekly, weekdays: [1, 7]).summary, "Every Weekend")
+        XCTAssertEqual(RepeatRuleSpec(frequency: .weekly, interval: 2).summary, "Every 2 Weeks")
+        XCTAssertEqual(RepeatRuleSpec(frequency: .weekly, interval: 2, weekdays: [2, 4]).summary,
+                       "Every 2 Weeks on Mon, Wed")
+        XCTAssertEqual(RepeatRuleSpec(frequency: .daily, interval: 1).summary, "Every Day")
+        XCTAssertEqual(RepeatRuleSpec(frequency: .daily, interval: 3).summary, "Every 3 Days")
+    }
+
+    func testRepeatPresetFromSpec() {
+        XCTAssertEqual(RepeatPreset(spec: RepeatRuleSpec(frequency: .daily)), .daily)
+        XCTAssertEqual(RepeatPreset(spec: RepeatRuleSpec(frequency: .yearly)), .yearly)
+        XCTAssertEqual(RepeatPreset(spec: RepeatRuleSpec(frequency: .weekly, weekdays: [2])), .custom)
+        XCTAssertEqual(RepeatPreset(spec: RepeatRuleSpec(frequency: .weekly, interval: 2)), .custom)
     }
 }

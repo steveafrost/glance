@@ -64,7 +64,8 @@ actor EventRepository {
                           title: e.title ?? "", isAllDay: e.isAllDay, start: e.startDate, end: e.endDate,
                           calendarID: e.calendar?.calendarIdentifier, location: e.location ?? "",
                           urlText: e.url?.absoluteString ?? "", notes: e.notes ?? "",
-                          repeatPreset: Self.repeatPreset(for: e), alertPreset: Self.alertPreset(for: e))
+                          repeatPreset: Self.repeatPreset(for: e), alertPreset: Self.alertPreset(for: e),
+                          customRepeatRule: Self.repeatRuleSpec(for: e))
     }
 
     enum RepositoryError: LocalizedError {
@@ -93,6 +94,7 @@ actor EventRepository {
         }
         let dates = draft.normalizedDates(calendar: calendar)
         let oldRepeat = Self.repeatPreset(for: event)
+        let oldRule = Self.repeatRuleSpec(for: event)
         let oldAlert = Self.alertPreset(for: event)
         event.title = draft.trimmedTitle
         event.isAllDay = draft.isAllDay
@@ -104,20 +106,14 @@ actor EventRepository {
         event.url = draft.url
         event.notes = draft.notes.isEmpty ? nil : draft.notes
         if event.timeZone == nil, !draft.isAllDay { event.timeZone = calendar.timeZone }
-        if draft.isNew || draft.repeatPreset != oldRepeat {
-            switch draft.repeatPreset {
-            case .never:
-                event.recurrenceRules = nil
-            case .daily, .weekly, .monthly, .yearly:
-                if let spec = draft.repeatPreset.rule {
-                    event.recurrenceRules = [
-                        EKRecurrenceRule(recurrenceWith: Self.frequency(spec.frequency),
-                                         interval: spec.interval, end: nil),
-                    ]
-                }
-            case .custom:
-                break
-            }
+        let newRule: RepeatRuleSpec?
+        switch draft.repeatPreset {
+        case .never: newRule = nil
+        case .daily, .weekly, .monthly, .yearly: newRule = draft.repeatPreset.rule
+        case .custom: newRule = draft.customRepeatRule ?? oldRule
+        }
+        if draft.isNew || draft.repeatPreset != oldRepeat || newRule != oldRule {
+            event.recurrenceRules = newRule.map { [Self.recurrenceRule($0)] }
         }
         if draft.isNew || draft.alertPreset != oldAlert {
             switch draft.alertPreset {
@@ -143,15 +139,63 @@ actor EventRepository {
 
     private static func repeatPreset(for e: EKEvent) -> RepeatPreset {
         guard let rule = e.recurrenceRules?.first else { return .never }
-        let frequency: RepeatFrequency
-        switch rule.frequency {
-        case .daily: frequency = .daily
-        case .weekly: frequency = .weekly
-        case .monthly: frequency = .monthly
-        case .yearly: frequency = .yearly
-        default: return .custom
+        guard !hasExtraRuleFields(rule), let frequency = repeatFrequency(rule.frequency) else { return .custom }
+        let days = rule.daysOfTheWeek?.map { $0.dayOfTheWeek.rawValue } ?? []
+        return RepeatPreset(spec: RepeatRuleSpec(frequency: frequency, interval: rule.interval, weekdays: days))
+    }
+
+    /// The exact rule, or nil when there is none or it has fields this model does not carry.
+    private static func repeatRuleSpec(for e: EKEvent) -> RepeatRuleSpec? {
+        guard let rule = e.recurrenceRules?.first else { return nil }
+        guard !hasExtraRuleFields(rule), let frequency = repeatFrequency(rule.frequency) else { return nil }
+        let days = rule.daysOfTheWeek?.map { $0.dayOfTheWeek.rawValue } ?? []
+        return RepeatRuleSpec(frequency: frequency, interval: rule.interval, weekdays: days)
+    }
+
+    /// A rule with a yearly end, month/day positions or week numbers cannot be
+    /// rebuilt from RepeatRuleSpec without loss, so it stays custom.
+    private static func hasExtraRuleFields(_ rule: EKRecurrenceRule) -> Bool {
+        if rule.recurrenceEnd != nil { return true }
+        if let days = rule.daysOfTheMonth, !days.isEmpty { return true }
+        if let days = rule.daysOfTheYear, !days.isEmpty { return true }
+        if let weeks = rule.weeksOfTheYear, !weeks.isEmpty { return true }
+        if let months = rule.monthsOfTheYear, !months.isEmpty { return true }
+        if let positions = rule.setPositions, !positions.isEmpty { return true }
+        if let days = rule.daysOfTheWeek, days.contains(where: { $0.weekNumber != 0 }) { return true }
+        return false
+    }
+
+    private static func recurrenceRule(_ spec: RepeatRuleSpec) -> EKRecurrenceRule {
+        let frequency = Self.frequency(spec.frequency)
+        if spec.frequency == .weekly && !spec.weekdays.isEmpty {
+            let days = spec.weekdays.map { EKRecurrenceDayOfWeek(Self.weekday($0)) }
+            return EKRecurrenceRule(recurrenceWith: frequency, interval: spec.interval,
+                                    daysOfTheWeek: days, daysOfTheMonth: nil, monthsOfTheYear: nil,
+                                    weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: nil)
         }
-        return RepeatPreset(frequency: frequency, interval: rule.interval)
+        return EKRecurrenceRule(recurrenceWith: frequency, interval: spec.interval, end: nil)
+    }
+
+    private static func weekday(_ number: Int) -> EKWeekday {
+        switch number {
+        case 1: .sunday
+        case 2: .monday
+        case 3: .tuesday
+        case 4: .wednesday
+        case 5: .thursday
+        case 6: .friday
+        default: .saturday
+        }
+    }
+
+    private static func repeatFrequency(_ frequency: EKRecurrenceFrequency) -> RepeatFrequency? {
+        switch frequency {
+        case .daily: .daily
+        case .weekly: .weekly
+        case .monthly: .monthly
+        case .yearly: .yearly
+        default: nil
+        }
     }
 
     private static func alertPreset(for e: EKEvent) -> AlertPreset {
